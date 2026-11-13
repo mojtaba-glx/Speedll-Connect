@@ -1,6 +1,7 @@
 import 'package:speedll_subscription/speedll_subscription.dart'
     show SingboxRoutingOptions;
 import '../../domain/connection/connection_phase.dart';
+import '../../domain/ping/smart_speed_service.dart';
 import '../../domain/profiles/server_profile.dart';
 
 class TrafficSample {
@@ -29,6 +30,8 @@ class ConnectionUiState {
     this.livePingMs,
     this.profilePings = const <String, int>{},
     this.isPingingAll = false,
+    this.serverBenchmarks = const <String, ServerSpeedBenchmark>{},
+    this.isBenchmarkingSpeed = false,
     this.pingHistory = const <int>[],
     this.smartLockedProfileId,
     this.uplinkBytesPerSec = 0,
@@ -50,6 +53,8 @@ class ConnectionUiState {
   final int? livePingMs;
   final Map<String, int> profilePings;
   final bool isPingingAll;
+  final Map<String, ServerSpeedBenchmark> serverBenchmarks;
+  final bool isBenchmarkingSpeed;
   final List<int> pingHistory;
   final String? smartLockedProfileId;
   final int uplinkBytesPerSec;
@@ -94,6 +99,8 @@ class ConnectionUiState {
     Object? livePingMs = _unset,
     Map<String, int>? profilePings,
     bool? isPingingAll,
+    Map<String, ServerSpeedBenchmark>? serverBenchmarks,
+    bool? isBenchmarkingSpeed,
     List<int>? pingHistory,
     Object? smartLockedProfileId = _unset,
     int? uplinkBytesPerSec,
@@ -126,6 +133,8 @@ class ConnectionUiState {
           : livePingMs as int?,
       profilePings: profilePings ?? this.profilePings,
       isPingingAll: isPingingAll ?? this.isPingingAll,
+      serverBenchmarks: serverBenchmarks ?? this.serverBenchmarks,
+      isBenchmarkingSpeed: isBenchmarkingSpeed ?? this.isBenchmarkingSpeed,
       pingHistory: pingHistory ?? this.pingHistory,
       smartLockedProfileId: identical(smartLockedProfileId, _unset)
           ? this.smartLockedProfileId

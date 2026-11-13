@@ -160,15 +160,20 @@ class SecureProfileStorage {
       final map = jsonDecode(raw);
       if (map is Map) {
         final dnsVersion = map['dnsDefaultsVersion'] as int? ?? 1;
-        var directDns = map['directDnsServer'] as String? ?? '178.22.122.100';
-        if (dnsVersion < 2 && directDns == '8.8.8.8') {
-          directDns = '178.22.122.100';
+        var directDns = map['directDnsServer'] as String? ?? '8.8.8.8';
+        if (dnsVersion < 4 && directDns == '178.22.122.100') {
+          directDns = '8.8.8.8';
         }
         // Migrate pre-v3 installs to default Sniffing OFF while preserving
         // explicit user toggles once saved at dnsDefaultsVersion >= 3.
         final enableSniffing = dnsVersion < 3
             ? false
             : (map['enableTrafficSniffing'] as bool? ?? false);
+        // Migrate pre-v4 installs so IPv6 (prefer_ipv6) is enabled by default
+        // alongside direct DNS 8.8.8.8 unless explicitly saved at v4+.
+        final enableIpv6 = dnsVersion < 4
+            ? true
+            : (map['enableIpv6'] as bool? ?? true);
         return SingboxRoutingOptions(
           region: RoutingRegion.fromWireName(map['region'] as String?),
           bypassLan: map['bypassLan'] as bool? ?? true,
@@ -186,7 +191,7 @@ class SecureProfileStorage {
           enableTrafficSniffing: enableSniffing,
           enableMux: map['enableMux'] as bool? ?? false,
           killSwitch: map['killSwitch'] as bool? ?? false,
-          enableIpv6: map['enableIpv6'] as bool? ?? false,
+          enableIpv6: enableIpv6,
         );
       }
     } catch (_) {}
@@ -206,7 +211,7 @@ class SecureProfileStorage {
       'enableMux': options.enableMux,
       'killSwitch': options.killSwitch,
       'enableIpv6': options.enableIpv6,
-      'dnsDefaultsVersion': 3,
+      'dnsDefaultsVersion': 4,
     });
     await _storage.write(key: _routingOptionsKey, value: payload);
   }

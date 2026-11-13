@@ -73,7 +73,10 @@ class LocaleController extends StateNotifier<LocaleState> {
     try {
       final sysCode =
           ui.PlatformDispatcher.instance.locale.languageCode.toLowerCase();
-      return sysCode.startsWith('fa') ? AppLanguage.fa : AppLanguage.en;
+      if (sysCode.startsWith('fa')) return AppLanguage.fa;
+      if (sysCode.startsWith('ru')) return AppLanguage.ru;
+      if (sysCode.startsWith('zh')) return AppLanguage.zh;
+      return AppLanguage.en;
     } catch (_) {
       return AppLanguage.fa;
     }

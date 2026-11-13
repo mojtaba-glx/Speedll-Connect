@@ -1,3 +1,5 @@
+import '../../application/localization/app_strings.dart';
+
 /// Formatting utilities for live tunnel speeds, byte totals, connected hours,
 /// chart axis timestamps, and IPv4/IPv6 detection.
 class TrafficFormatter {
@@ -57,21 +59,38 @@ class TrafficFormatter {
   static String formatConnectedHoursLabel(
     Duration duration, {
     required bool isPersian,
+    AppLanguage? language,
   }) {
+    final lang = language ?? (isPersian ? AppLanguage.fa : AppLanguage.en);
     final safe = duration.isNegative ? Duration.zero : duration;
     if (safe.inMinutes < 1) {
       final secs = safe.inSeconds;
-      return isPersian ? '$secs ثانیه' : '${secs}s';
+      return switch (lang) {
+        AppLanguage.fa => '$secs ثانیه',
+        AppLanguage.en => '${secs}s',
+        AppLanguage.ru => '$secs сек',
+        AppLanguage.zh => '$secs秒',
+      };
     }
     if (safe.inHours < 1) {
       final mins = safe.inMinutes;
-      return isPersian ? '$mins دقیقه' : '${mins}m';
+      return switch (lang) {
+        AppLanguage.fa => '$mins دقیقه',
+        AppLanguage.en => '${mins}m',
+        AppLanguage.ru => '$mins мин',
+        AppLanguage.zh => '$mins分钟',
+      };
     }
     final hoursValue = safe.inMinutes / 60.0;
     final formattedHours = hoursValue >= 10
         ? hoursValue.toStringAsFixed(0)
         : hoursValue.toStringAsFixed(1);
-    return isPersian ? '$formattedHours ساعت' : '${formattedHours}h';
+    return switch (lang) {
+      AppLanguage.fa => '$formattedHours ساعت',
+      AppLanguage.en => '${formattedHours}h',
+      AppLanguage.ru => '$formattedHours ч',
+      AppLanguage.zh => '$formattedHours小时',
+    };
   }
 
   /// Returns `'IPv6'`, `'IPv4'`, or `null` if [ipOrHost] is not an IP literal.

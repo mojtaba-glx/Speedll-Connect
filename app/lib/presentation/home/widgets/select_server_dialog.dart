@@ -477,7 +477,7 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${subProfiles.length} ${strings.isFa ? "کانفیگ / سرور" : "servers"}',
+                        strings.serversCountLabel(subProfiles.length),
                         style: TextStyle(
                           fontSize: 11,
                           color: palette.textPrimary.withOpacity(0.60),
@@ -762,7 +762,7 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
                         children: [
                           _CompactToolChip(
                             icon: Icons.refresh_rounded,
-                            label: strings.isFa ? 'بروزرسانی' : 'Refresh',
+                            label: strings.refreshLabel,
                             palette: palette,
                             isLoading: connState.isRefreshingSubscriptions,
                             onTap: connState.isRefreshingSubscriptions
@@ -860,9 +860,7 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
                   ? Padding(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Text(
-                        strings.isFa
-                            ? 'هیچ کانفیگ فعالی در این اشتراک وجود ندارد.'
-                            : 'No connectable servers found.',
+                        strings.noConnectableServersInSub,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: palette.textPrimary.withOpacity(0.65),
@@ -941,7 +939,7 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${manualProfiles.length} ${strings.isFa ? "کانفیگ / سرور" : "servers"}',
+                        strings.serversCountLabel(manualProfiles.length),
                         style: TextStyle(
                           fontSize: 11,
                           color: palette.textPrimary.withOpacity(0.60),
@@ -1083,6 +1081,16 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
     final sortedProfiles = [...profiles];
     if (_sortByPing) {
       sortedProfiles.sort((a, b) {
+        final benchA = connState.serverBenchmarks[a.id];
+        final benchB = connState.serverBenchmarks[b.id];
+        final hasScoreA = benchA != null && benchA.reachable && benchA.score > 0;
+        final hasScoreB = benchB != null && benchB.reachable && benchB.score > 0;
+        if (hasScoreA && hasScoreB) {
+          return benchB.score.compareTo(benchA.score);
+        }
+        if (hasScoreA != hasScoreB) {
+          return hasScoreA ? -1 : 1;
+        }
         final pingA = connState.pingForProfile(a.id);
         final pingB = connState.pingForProfile(b.id);
         final scoreA = (pingA != null && pingA > 0) ? pingA : 999999;
@@ -1095,7 +1103,7 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
     final countryMap = <String, List<ServerProfile>>{};
     for (final p in sortedProfiles) {
       final loc = CountryFlagResolver.resolve(p);
-      final key = strings.isFa ? loc.nameFa : loc.nameEn;
+      final key = loc.localizedNameFor(strings.language);
       countryMap.putIfAbsent(key, () => <ServerProfile>[]).add(p);
     }
 
@@ -1149,6 +1157,7 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
     final loc = CountryFlagResolver.resolve(profile);
     final pingMs = connState.pingForProfile(profile.id);
     final pingColor = _pingBadgeColor(pingMs);
+    final bench = connState.serverBenchmarks[profile.id];
 
     return Container(
       decoration: BoxDecoration(
@@ -1339,6 +1348,58 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
                     ),
                   ],
                 ),
+                if (bench != null && (bench.hasThroughput || !bench.reachable))
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5, left: 32, right: 32),
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (bench.hasThroughput) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF16A34A).withOpacity(0.14),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                '↓ ${bench.downloadMbps.toStringAsFixed(1)} · ↑ ${bench.uploadMbps.toStringAsFixed(1)} Mbps',
+                                style: const TextStyle(
+                                  color: Color(0xFF22C55E),
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ] else if (!bench.reachable) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.orange.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                strings.tunnelCheckFailedBadge,
+                                style: const TextStyle(
+                                  color: Colors.orange,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

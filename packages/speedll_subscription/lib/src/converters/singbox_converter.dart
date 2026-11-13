@@ -38,11 +38,11 @@ class SingboxRoutingOptions {
     this.customDirectDomains = const <String>[],
     this.customDirectCidrs = const <String>[],
     this.remoteDnsServer = '1.1.1.1',
-    this.directDnsServer = '178.22.122.100',
+    this.directDnsServer = '8.8.8.8',
     this.enableTrafficSniffing = false,
     this.enableMux = false,
     this.killSwitch = false,
-    this.enableIpv6 = false,
+    this.enableIpv6 = true,
   });
 
   final RoutingRegion region;
@@ -645,6 +645,107 @@ class SingboxConverter {
     }
 
     return outbound;
+  }
+
+  /// Builds an isolated, non-TUN sing-box configuration for benchmarking
+  /// [candidates] through dedicated loopback `mixed` inbounds
+  /// (`127.0.0.1:<localPorts[i]>`).
+  Map<String, dynamic> buildSmartProbeConfig(
+    List<ServerProfile> candidates,
+    List<int> localPorts, {
+    SingboxRoutingOptions routingOptions = const SingboxRoutingOptions(),
+  }) {
+    if (candidates.isEmpty || candidates.length != localPorts.length) {
+      throw ArgumentError(
+        'candidates and localPorts must be non-empty and equal in length',
+      );
+    }
+
+    final inbounds = <Map<String, dynamic>>[];
+    final outbounds = <Map<String, dynamic>>[];
+    final endpoints = <Map<String, dynamic>>[];
+    final rules = <Map<String, dynamic>>[];
+
+    final directDnsEntry = parseDnsServerConfig(
+          routingOptions.directDnsServer,
+          tag: 'dns-direct',
+          mapIranDefaultToLocal: true,
+        ) ??
+        <String, dynamic>{
+          'type': 'udp',
+          'tag': 'dns-direct',
+          'server': '8.8.8.8',
+          'server_port': 53,
+        };
+
+    final dnsServers = <Map<String, dynamic>>[
+      directDnsEntry,
+      if (directDnsEntry['domain_resolver'] == 'dns-local')
+        <String, dynamic>{
+          'type': 'local',
+          'tag': 'dns-local',
+        },
+    ];
+
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      final inboundTag = 'probe-in-$i';
+      final outboundTag = 'probe-out-$i';
+
+      inbounds.add(<String, dynamic>{
+        'type': 'mixed',
+        'tag': inboundTag,
+        'listen': '127.0.0.1',
+        'listen_port': localPorts[i],
+      });
+
+      final built = Map<String, dynamic>.from(
+        buildOutbound(
+          candidate,
+          enableMux: false,
+        ),
+      );
+      built['tag'] = outboundTag;
+      if (candidate.protocol.toLowerCase() == 'wireguard') {
+        endpoints.add(built);
+      } else {
+        built['connect_timeout'] = '8s';
+        outbounds.add(built);
+      }
+
+      rules.add(<String, dynamic>{
+        'inbound': <String>[inboundTag],
+        'outbound': outboundTag,
+      });
+    }
+
+    outbounds.add(<String, dynamic>{
+      'type': 'direct',
+      'tag': 'direct',
+      'connect_timeout': '8s',
+    });
+
+    return <String, dynamic>{
+      'log': <String, dynamic>{
+        'level': 'error',
+        'timestamp': false,
+      },
+      'dns': <String, dynamic>{
+        'servers': dnsServers,
+        'rules': <Map<String, dynamic>>[],
+        'final': 'dns-direct',
+        'strategy': routingOptions.enableIpv6 ? 'prefer_ipv6' : 'ipv4_only',
+      },
+      'inbounds': inbounds,
+      'outbounds': outbounds,
+      if (endpoints.isNotEmpty) 'endpoints': endpoints,
+      'route': <String, dynamic>{
+        'rules': rules,
+        'final': 'direct',
+        'auto_detect_interface': true,
+        'default_domain_resolver': 'dns-direct',
+      },
+    };
   }
 
   Map<String, dynamic> _buildVless(ServerProfile profile) {

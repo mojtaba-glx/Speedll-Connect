@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../application/localization/app_strings.dart';
 import '../../../application/localization/locale_controller.dart';
 import '../../../application/theme/theme_controller.dart';
 
@@ -98,6 +99,7 @@ class ThemeOnboardingDialog extends ConsumerWidget {
                         isSelected: preset == activePreset,
                         palette: palette,
                         isFa: strings.isFa,
+                        language: strings.language,
                         onTap: () => ref
                             .read(themePresetProvider.notifier)
                             .setPreset(preset),
@@ -140,6 +142,7 @@ class _ThemePresetOptionCard extends StatelessWidget {
     required this.isSelected,
     required this.palette,
     required this.isFa,
+    required this.language,
     required this.onTap,
   });
 
@@ -147,6 +150,7 @@ class _ThemePresetOptionCard extends StatelessWidget {
   final bool isSelected;
   final SpeedllThemePalette palette;
   final bool isFa;
+  final AppLanguage language;
   final VoidCallback onTap;
 
   @override
@@ -189,7 +193,7 @@ class _ThemePresetOptionCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  preset.label(isFa),
+                  preset.label(isFa, language: language),
                   style: TextStyle(
                     color: palette.textPrimary,
                     fontSize: 13.5,

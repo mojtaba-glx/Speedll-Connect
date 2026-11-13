@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../application/localization/app_strings.dart';
 import 'server_profile.dart';
 
 class CountryLocationInfo {
@@ -21,6 +22,41 @@ class CountryLocationInfo {
   final Color? tertiaryColor;
 
   String localizedName(bool isFa) => isFa ? nameFa : nameEn;
+
+  String localizedNameFor(AppLanguage language) {
+    if (language == AppLanguage.fa) return nameFa;
+    if (language == AppLanguage.en) return nameEn;
+    final tr = _localizedCountryNames[countryCode];
+    if (tr != null) {
+      return language == AppLanguage.ru ? tr.ru : tr.zh;
+    }
+    if (countryCode == 'AUTO') {
+      return language == AppLanguage.ru ? 'Глобально' : '全球节点';
+    }
+    if (countryCode == 'GLB') {
+      return language == AppLanguage.ru ? 'Международный' : '国际服务器';
+    }
+    return nameEn;
+  }
+
+  static const Map<String, ({String ru, String zh})> _localizedCountryNames =
+      <String, ({String ru, String zh})>{
+    'DE': (ru: 'Германия', zh: '德国'),
+    'NL': (ru: 'Нидерланды', zh: '荷兰'),
+    'US': (ru: 'США', zh: '美国'),
+    'GB': (ru: 'Великобритания', zh: '英国'),
+    'FR': (ru: 'Франция', zh: '法国'),
+    'TR': (ru: 'Турция', zh: '土耳其'),
+    'FI': (ru: 'Финляндия', zh: '芬兰'),
+    'CA': (ru: 'Канада', zh: '加拿大'),
+    'AE': (ru: 'ОАЭ', zh: '阿联酋'),
+    'HK': (ru: 'Гонконг', zh: '中国香港'),
+    'KR': (ru: 'Южная Корея', zh: '韩国'),
+    'SG': (ru: 'Сингапур', zh: '新加坡'),
+    'JP': (ru: 'Япония', zh: '日本'),
+    'SE': (ru: 'Швеция', zh: '瑞典'),
+    'CH': (ru: 'Швейцария', zh: '瑞士'),
+  };
 }
 
 /// Detects the country/location flag and localized country name from a [ServerProfile]'s

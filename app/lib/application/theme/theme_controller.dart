@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/storage/secure_profile_storage.dart';
 import '../connection/connection_controller.dart';
+import '../localization/app_strings.dart';
 
 enum SpeedllThemePreset {
   royalPurple,
@@ -21,20 +22,41 @@ enum SpeedllThemePreset {
     return SpeedllThemePreset.royalPurple;
   }
 
-  String label(bool isFa) {
-    return switch (this) {
-      SpeedllThemePreset.royalPurple =>
-        isFa ? 'بنفش نئونی (پیش‌فرض)' : 'Royal Purple',
-      SpeedllThemePreset.midnightDark =>
-        isFa ? 'دارک کلاسیک' : 'Midnight Dark',
-      SpeedllThemePreset.cyberCyan =>
-        isFa ? 'فیروزه‌ای نئونی' : 'Turquoise Cyan',
-      SpeedllThemePreset.emeraldGreen =>
-        isFa ? 'سبز زمردی' : 'Emerald Green',
-      SpeedllThemePreset.oceanBlue =>
-        isFa ? 'آبی اقیانوسی' : 'Ocean Blue',
-      SpeedllThemePreset.cleanLight =>
-        isFa ? 'لایت / روشن' : 'Clean Light',
+  String label(bool isFa, {AppLanguage? language}) {
+    final lang = language ?? (isFa ? AppLanguage.fa : AppLanguage.en);
+    return switch (lang) {
+      AppLanguage.fa => switch (this) {
+          SpeedllThemePreset.royalPurple => 'بنفش نئونی (پیش‌فرض)',
+          SpeedllThemePreset.midnightDark => 'دارک کلاسیک',
+          SpeedllThemePreset.cyberCyan => 'فیروزه‌ای نئونی',
+          SpeedllThemePreset.emeraldGreen => 'سبز زمردی',
+          SpeedllThemePreset.oceanBlue => 'آبی اقیانوسی',
+          SpeedllThemePreset.cleanLight => 'لایت / روشن',
+        },
+      AppLanguage.en => switch (this) {
+          SpeedllThemePreset.royalPurple => 'Royal Purple',
+          SpeedllThemePreset.midnightDark => 'Midnight Dark',
+          SpeedllThemePreset.cyberCyan => 'Turquoise Cyan',
+          SpeedllThemePreset.emeraldGreen => 'Emerald Green',
+          SpeedllThemePreset.oceanBlue => 'Ocean Blue',
+          SpeedllThemePreset.cleanLight => 'Clean Light',
+        },
+      AppLanguage.ru => switch (this) {
+          SpeedllThemePreset.royalPurple => 'Королевский фиолетовый',
+          SpeedllThemePreset.midnightDark => 'Полуночный тёмный',
+          SpeedllThemePreset.cyberCyan => 'Бирюзовый неон',
+          SpeedllThemePreset.emeraldGreen => 'Изумрудный зелёный',
+          SpeedllThemePreset.oceanBlue => 'Океанский синий',
+          SpeedllThemePreset.cleanLight => 'Светлый классический',
+        },
+      AppLanguage.zh => switch (this) {
+          SpeedllThemePreset.royalPurple => '皇家紫（默认）',
+          SpeedllThemePreset.midnightDark => '午夜深黑',
+          SpeedllThemePreset.cyberCyan => '霓虹青蓝',
+          SpeedllThemePreset.emeraldGreen => '祖母绿',
+          SpeedllThemePreset.oceanBlue => '深海蓝',
+          SpeedllThemePreset.cleanLight => '纯净浅色',
+        },
     };
   }
 

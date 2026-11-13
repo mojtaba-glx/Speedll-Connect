@@ -65,7 +65,7 @@ class SettingsPanel extends ConsumerWidget {
                 iconBg: const Color(0xFF8B5CF6).withOpacity(0.14),
                 title: strings.themeSettingTitle,
                 subtitle: strings.themeSettingSubtitle,
-                trailingValue: activePreset.label(strings.isFa),
+                trailingValue: activePreset.label(strings.isFa, language: strings.language),
                 palette: palette,
                 onTap: () => _showThemeDialog(context, ref, activePreset, palette, strings),
               ),
@@ -74,9 +74,12 @@ class SettingsPanel extends ConsumerWidget {
                 iconColor: const Color(0xFF3B82F6),
                 iconBg: const Color(0xFF3B82F6).withOpacity(0.14),
                 title: strings.languageSettingTitle,
-                trailingValue: localeState.language == AppLanguage.fa
-                    ? strings.languagePersian
-                    : strings.languageEnglish,
+                trailingValue: switch (localeState.language) {
+                  AppLanguage.fa => strings.languagePersian,
+                  AppLanguage.en => strings.languageEnglish,
+                  AppLanguage.ru => strings.languageRussian,
+                  AppLanguage.zh => strings.languageChinese,
+                },
                 palette: palette,
                 onTap: () => _showLanguageDialog(context, ref, localeState.language, palette, strings),
               ),
@@ -106,7 +109,7 @@ class SettingsPanel extends ConsumerWidget {
                 iconColor: const Color(0xFF10B981),
                 iconBg: const Color(0xFF10B981).withOpacity(0.14),
                 title: strings.testAllPings,
-                subtitle: strings.isFa ? 'تست پینگ موازی تمامی سرورهای ذخیره‌شده' : 'Test latency of all servers',
+                subtitle: strings.testAllPingsSubtitle,
                 palette: palette,
                 isLoading: connState.isPingingAll,
                 onTap: connState.isPingingAll
@@ -176,7 +179,9 @@ class SettingsPanel extends ConsumerWidget {
                 iconColor: const Color(0xFFEC4899),
                 iconBg: const Color(0xFFEC4899).withOpacity(0.14),
                 title: strings.customDirectRulesTitle,
-                trailingValue: '${routing.customDirectDomains.length + routing.customDirectCidrs.length} ${strings.isFa ? "قانون" : "rules"}',
+                trailingValue: strings.rulesCountLabel(
+                  routing.customDirectDomains.length + routing.customDirectCidrs.length,
+                ),
                 palette: palette,
                 onTap: () => _showCustomDirectRulesDialog(context, ref, routing, palette, strings),
               ),
@@ -582,7 +587,7 @@ class SettingsPanel extends ConsumerWidget {
                   ),
                 ),
                 title: Text(
-                  preset.label(strings.isFa),
+                  preset.label(strings.isFa, language: strings.language),
                   style: TextStyle(
                     color: palette.textPrimary,
                     fontSize: 13.5,
@@ -637,6 +642,26 @@ class SettingsPanel extends ConsumerWidget {
                   : null,
               onTap: () {
                 ref.read(localeControllerProvider.notifier).setLanguage(AppLanguage.en);
+                Navigator.of(ctx).pop();
+              },
+            ),
+            ListTile(
+              title: Text(strings.languageRussian, style: TextStyle(color: palette.textPrimary)),
+              trailing: currentLang == AppLanguage.ru
+                  ? Icon(Icons.check_circle_rounded, color: palette.secondaryAccent, size: 20)
+                  : null,
+              onTap: () {
+                ref.read(localeControllerProvider.notifier).setLanguage(AppLanguage.ru);
+                Navigator.of(ctx).pop();
+              },
+            ),
+            ListTile(
+              title: Text(strings.languageChinese, style: TextStyle(color: palette.textPrimary)),
+              trailing: currentLang == AppLanguage.zh
+                  ? Icon(Icons.check_circle_rounded, color: palette.secondaryAccent, size: 20)
+                  : null,
+              onTap: () {
+                ref.read(localeControllerProvider.notifier).setLanguage(AppLanguage.zh);
                 Navigator.of(ctx).pop();
               },
             ),
@@ -720,14 +745,14 @@ class SettingsPanel extends ConsumerWidget {
             '2001:4860:4860::8888': '2001:4860:4860::8888 (Google IPv6)',
           }
         : const <String, String>{
+            '8.8.8.8': '8.8.8.8 (Google · IPv4/IPv6)',
+            '2001:4860:4860::8888': '2001:4860:4860::8888 (Google IPv6)',
+            '1.1.1.1': '1.1.1.1 (Cloudflare)',
+            '2606:4700:4700::1111': '2606:4700:4700::1111 (Cloudflare IPv6)',
             '178.22.122.100': '178.22.122.100 (Shecan)',
             '185.51.200.2': '185.51.200.2 (Shecan 2)',
             '10.202.10.202': '10.202.10.202 (Radar)',
             '10.202.10.11': '10.202.10.11 (403)',
-            '1.1.1.1': '1.1.1.1 (Cloudflare)',
-            '8.8.8.8': '8.8.8.8 (Google)',
-            '2606:4700:4700::1111': '2606:4700:4700::1111 (Cloudflare IPv6)',
-            '2001:4860:4860::8888': '2001:4860:4860::8888 (Google IPv6)',
           };
 
     showDialog(
@@ -902,7 +927,7 @@ class SettingsPanel extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                strings.isFa ? 'دامنه‌های مستقیم (هر خط یک دامنه):' : 'Direct domains (one per line):',
+                strings.directDomainsInputHint,
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.textPrimary),
               ),
               const SizedBox(height: 6),
@@ -917,7 +942,7 @@ class SettingsPanel extends ConsumerWidget {
               ),
               const SizedBox(height: 12),
               Text(
-                strings.isFa ? 'آدرس‌های IP / CIDR مستقیم:' : 'Direct IP / CIDRs:',
+                strings.directCidrsInputHint,
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.textPrimary),
               ),
               const SizedBox(height: 6),

@@ -386,7 +386,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 Flexible(
                                   flex: 2,
                                   child: Text(
-                                    location.localizedName(strings.isFa),
+                                    location.localizedNameFor(strings.language),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(

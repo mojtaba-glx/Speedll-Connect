@@ -191,7 +191,7 @@ class StatisticsPanel extends ConsumerWidget {
                     ),
                     if (connState.connectedDuration > Duration.zero) ...[
                       Text(
-                        ' · ${TrafficFormatter.formatConnectedHoursLabel(connState.connectedDuration, isPersian: strings.isFa)}',
+                        ' · ${TrafficFormatter.formatConnectedHoursLabel(connState.connectedDuration, isPersian: strings.isFa, language: strings.language)}',
                         style: TextStyle(
                           color: palette.textSecondary,
                           fontWeight: FontWeight.w700,
@@ -223,13 +223,13 @@ class StatisticsPanel extends ConsumerWidget {
                   children: [
                     _LegendDot(
                       color: const Color(0xFF4ADE80),
-                      label: strings.isFa ? 'دریافت' : 'Download',
+                      label: strings.downloadLegendLabel,
                       textColor: palette.textSecondary,
                     ),
                     const SizedBox(width: 12),
                     _LegendDot(
                       color: const Color(0xFFC084FC),
-                      label: strings.isFa ? 'ارسال' : 'Upload',
+                      label: strings.uploadLegendLabel,
                       textColor: palette.textSecondary,
                     ),
                     const Spacer(),
@@ -378,6 +378,7 @@ class StatisticsPanel extends ConsumerWidget {
                               ? TrafficFormatter.formatConnectedHoursLabel(
                                   connState.connectedDuration,
                                   isPersian: strings.isFa,
+                                  language: strings.language,
                                 )
                               : strings.connectedDurationTitle,
                         ),
@@ -388,7 +389,7 @@ class StatisticsPanel extends ConsumerWidget {
                           icon: Icons.public_rounded,
                           title: strings.countryLabel,
                           subtitle:
-                              '${location.flagEmoji} ${location.localizedName(strings.isFa)}',
+                              '${location.flagEmoji} ${location.localizedNameFor(strings.language)}',
                           footer: activeProfile != null
                               ? _IpVersionFooter(
                                   address: resolvedIp ?? '—',
@@ -471,8 +472,8 @@ class StatisticsPanel extends ConsumerWidget {
       RoutingRegion.auto || RoutingRegion.iran => strings.regionIran,
     };
     final sniffLabel = connState.routingOptions.enableTrafficSniffing
-        ? (strings.isFa ? 'اسنیف فعال' : 'Sniffing On')
-        : (strings.isFa ? 'بدون تداخل اسنیف' : 'Clean Sniffing');
+        ? strings.sniffingOnBadge
+        : strings.sniffingCleanBadge;
     return '$regionLabel · $sniffLabel';
   }
 }

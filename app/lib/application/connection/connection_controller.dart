@@ -10,6 +10,7 @@ import '../../domain/engine/android_vpn_engine_adapter.dart';
 import '../../domain/engine/connection_engine.dart';
 import '../../domain/engine/windows_vpn_engine_adapter.dart';
 import '../../domain/ping/ping_service.dart';
+import '../../domain/ping/smart_speed_service.dart';
 import '../../domain/routing/region_detector.dart';
 import '../../domain/scanner/qr_scanner_service.dart';
 import '../../domain/share/share_qr_service.dart';
@@ -236,12 +237,33 @@ class ProfilesNotifier extends StateNotifier<List<ServerProfile>> {
   }
 }
 
+final smartSpeedServiceProvider = Provider<SmartSpeedService>((ref) {
+  final pingService = ref.watch(pingServiceProvider);
+  final engine = ref.watch(connectionEngineProvider);
+  return SmartSpeedService(
+    pingService: pingService,
+    nativeBenchmarker: engine is AndroidVpnEngineAdapter
+        ? (
+            String configJson,
+            List<String> candidateIds, {
+            int maxFinalists = 5,
+          }) =>
+            engine.benchmarkCandidates(
+              configJson,
+              candidateIds,
+              maxFinalists: maxFinalists,
+            )
+        : null,
+  );
+});
+
 final connectionControllerProvider =
     StateNotifierProvider<ConnectionController, ConnectionUiState>((ref) {
   final engine = ref.watch(connectionEngineProvider);
   final storage = ref.watch(secureProfileStorageProvider);
   final updater = ref.watch(subscriptionUpdaterProvider);
   final pingService = ref.watch(pingServiceProvider);
+  final smartSpeedService = ref.watch(smartSpeedServiceProvider);
   final profilesNotifier = ref.read(profilesListProvider.notifier);
   final subscriptionsNotifier = ref.read(subscriptionsListProvider.notifier);
 
@@ -250,6 +272,7 @@ final connectionControllerProvider =
     storage: storage,
     updater: updater,
     pingService: pingService,
+    smartSpeedService: smartSpeedService,
     profilesNotifier: profilesNotifier,
     subscriptionsNotifier: subscriptionsNotifier,
     readProfiles: () => ref.read(profilesListProvider),
@@ -265,13 +288,16 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
     required this.storage,
     required this.updater,
     required this.pingService,
+    SmartSpeedService? smartSpeedService,
     required this.profilesNotifier,
     required this.subscriptionsNotifier,
     required List<ServerProfile> Function() readProfiles,
     required List<SubscriptionSource> Function() readSubscriptions,
     Duration periodicRefreshInterval = const Duration(hours: 6),
     Duration smartHealthInterval = _smartHealthInterval,
-  })  : _readProfiles = readProfiles,
+  })  : smartSpeedService =
+            smartSpeedService ?? SmartSpeedService(pingService: pingService),
+        _readProfiles = readProfiles,
         _readSubscriptions = readSubscriptions,
         _periodicRefreshInterval = periodicRefreshInterval,
         _activeSmartHealthInterval = smartHealthInterval,
@@ -387,6 +413,7 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
   final SecureProfileStorage storage;
   final SubscriptionUpdater updater;
   final PingService pingService;
+  final SmartSpeedService smartSpeedService;
   final ProfilesNotifier profilesNotifier;
   final SubscriptionsNotifier subscriptionsNotifier;
   final List<ServerProfile> Function() _readProfiles;
@@ -406,6 +433,50 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
   bool _isCheckingSmartHealth = false;
   final Duration _periodicRefreshInterval;
   final Duration _activeSmartHealthInterval;
+
+  /// Runs the 3-stage smart evaluation (TCP reachability -> parallel HTTPS
+  /// tunnel check -> sequential Download+Upload benchmark) and syncs UI state.
+  Future<ServerProfile?> _evaluateSmartBest(
+    List<ServerProfile> candidates, {
+    Map<String, int>? existingTcpPings,
+    bool forceRefresh = false,
+  }) async {
+    if (!mounted || candidates.isEmpty) return null;
+    state = state.copyWith(isBenchmarkingSpeed: true);
+    try {
+      final eval = await smartSpeedService.selectBestProfile(
+        candidates,
+        existingTcpPings: existingTcpPings,
+        routingOptions: state.routingOptions,
+        preferIpv6: state.routingOptions.enableIpv6,
+        forceRefresh: forceRefresh,
+        onSingleTcpPing: (profileId, ms) {
+          if (!mounted) return;
+          state = state.copyWith(
+            profilePings: <String, int>{
+              ...state.profilePings,
+              profileId: ms,
+            },
+          );
+        },
+      );
+      if (!mounted) return eval.bestProfile;
+      final mergedPings = eval.tcpPings.isNotEmpty
+          ? <String, int>{...state.profilePings, ...eval.tcpPings}
+          : state.profilePings;
+      state = state.copyWith(
+        profilePings: mergedPings,
+        serverBenchmarks: eval.benchmarks,
+        isBenchmarkingSpeed: false,
+      );
+      return eval.bestProfile;
+    } catch (_) {
+      if (mounted) {
+        state = state.copyWith(isBenchmarkingSpeed: false);
+      }
+      return null;
+    }
+  }
 
   Future<void> _initPersistedState() async {
     var routingOptions = await storage.loadRoutingOptions();
@@ -622,13 +693,19 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
 
       if (!mounted) return results;
 
+      final best = await _evaluateSmartBest(
+        profiles,
+        existingTcpPings: results,
+        forceRefresh: true,
+      );
+      if (!mounted) return results;
+
       // In Smart Mode, only auto-select from pingAllProfiles when NOT already
       // connecting/connected and locked onto a working server.
       if (state.isSmartMode &&
           !state.isConnected &&
           !state.isConnecting &&
           _smartLockedProfileId == null) {
-        final best = pingService.pickBestProfile(profiles, results);
         if (best != null && best.id != state.activeProfile?.id) {
           await selectProfile(best, keepSmartMode: true);
         }
@@ -642,7 +719,8 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
   }
 
   /// Enables or disables Smart Auto-Select mode.
-  /// When enabled, pings all profiles, picks the lowest-latency server, and locks onto it if connected.
+  /// When enabled, evaluates Stage 1-3 server speed/latency, picks the best
+  /// Download+Upload server, and locks onto it if connected.
   Future<void> setSmartMode(bool enabled) async {
     if (!enabled) {
       _smartLockedProfileId = null;
@@ -658,31 +736,23 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
       final profiles = _readProfiles();
       if (profiles.isEmpty) return;
 
-      var pingMap = state.profilePings;
-      if (pingMap.isEmpty &&
-          !Platform.environment.containsKey('FLUTTER_TEST')) {
-        pingMap = await pingService.measureBatchParallel(
+      if (!Platform.environment.containsKey('FLUTTER_TEST') ||
+          smartSpeedService.enableInFlutterTest ||
+          state.profilePings.isNotEmpty) {
+        final best = await _evaluateSmartBest(
           profiles,
-          samplesPerProfile: 1,
-          preferIpv6: state.routingOptions.enableIpv6,
-          onSingleResult: (profileId, ms) {
-            if (!mounted) return;
-            state = state.copyWith(
-              profilePings: <String, int>{
-                ...state.profilePings,
-                profileId: ms,
-              },
-            );
-          },
+          existingTcpPings:
+              state.profilePings.isNotEmpty ? state.profilePings : null,
+          forceRefresh: false,
         );
-      }
-      final best = pingService.pickBestProfile(profiles, pingMap);
-      if (best != null) {
-        if (state.isConnected) {
-          _smartLockedProfileId = best.id;
-          state = state.copyWith(smartLockedProfileId: _smartLockedProfileId);
+        if (!mounted) return;
+        if (best != null) {
+          if (state.isConnected) {
+            _smartLockedProfileId = best.id;
+            state = state.copyWith(smartLockedProfileId: _smartLockedProfileId);
+          }
+          await selectProfile(best, keepSmartMode: true);
         }
-        await selectProfile(best, keepSmartMode: true);
       }
     }
   }
@@ -1004,6 +1074,7 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
   /// while keeping saved profiles and subscriptions intact.
   Future<void> resetAllSettings() async {
     PingService.clearDnsCache();
+    smartSpeedService.clearCache();
     await storage.resetSettingsToDefaults();
     final defaultRegion = Platform.environment.containsKey('FLUTTER_TEST')
         ? RoutingRegion.auto
@@ -1053,22 +1124,12 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
     var target = candidates.first;
     if (state.isSmartMode &&
         candidates.length > 1 &&
-        !Platform.environment.containsKey('FLUTTER_TEST')) {
-      final pingMap = await pingService.measureBatchParallel(
+        (!Platform.environment.containsKey('FLUTTER_TEST') ||
+            smartSpeedService.enableInFlutterTest)) {
+      final best = await _evaluateSmartBest(
         candidates,
-        samplesPerProfile: 1,
-        preferIpv6: state.routingOptions.enableIpv6,
-        onSingleResult: (profileId, ms) {
-          if (!mounted) return;
-          state = state.copyWith(
-            profilePings: <String, int>{
-              ...state.profilePings,
-              profileId: ms,
-            },
-          );
-        },
+        forceRefresh: true,
       );
-      final best = pingService.pickBestProfile(candidates, pingMap);
       if (best != null) {
         target = best;
       }
@@ -1299,30 +1360,20 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
     final profiles = _readProfiles();
     if (profiles.length <= 1) return;
 
-    final results = await pingService.measureBatchParallel(
-      profiles,
-      samplesPerProfile: 1,
-      preferIpv6: state.routingOptions.enableIpv6,
-      onSingleResult: (profileId, ms) {
-        if (!mounted) return;
-        state = state.copyWith(
-          profilePings: <String, int>{
-            ...state.profilePings,
-            profileId: ms,
-          },
-        );
-      },
+    final candidates =
+        profiles.where((p) => p.id != unhealthyProfileId).toList();
+    if (candidates.isEmpty) return;
+
+    final best = await _evaluateSmartBest(
+      candidates,
+      forceRefresh: true,
     );
     if (!mounted || !state.isSmartMode) return;
 
-    final best = pingService.pickBestProfile(
-      profiles,
-      results,
-      excludeIds: <String>{unhealthyProfileId},
-    );
-    if (best != null &&
-        best.id != unhealthyProfileId &&
-        (results[best.id] ?? -1) > 0) {
+    final tcpPing = best != null ? (state.profilePings[best.id] ?? -1) : -1;
+    final bench = best != null ? state.serverBenchmarks[best.id] : null;
+    final isUsable = bench?.reachable == true || tcpPing > 0;
+    if (best != null && best.id != unhealthyProfileId && isUsable) {
       _smartLockedProfileId = best.id;
       state = state.copyWith(
         smartLockedProfileId: _smartLockedProfileId,
@@ -1351,38 +1402,31 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
           errorMessage: null,
           diagnosticCode: null,
         );
-        Map<String, int> pingMap = state.profilePings;
+        ServerProfile? best;
         try {
-          if (!Platform.environment.containsKey('FLUTTER_TEST') ||
-              pingMap.isEmpty) {
-            pingMap = await pingService.measureBatchParallel(
-              profiles,
-              samplesPerProfile: 1,
-              preferIpv6: state.routingOptions.enableIpv6,
-              onSingleResult: (profileId, ms) {
-                if (!mounted) return;
-                state = state.copyWith(
-                  profilePings: <String, int>{
-                    ...state.profilePings,
-                    profileId: ms,
-                  },
-                );
-              },
-            );
-          }
+          final existingPings = Platform.environment.containsKey('FLUTTER_TEST') &&
+                  state.profilePings.isNotEmpty
+              ? state.profilePings
+              : null;
+          best = await _evaluateSmartBest(
+            profiles,
+            existingTcpPings: existingPings,
+            forceRefresh: false,
+          );
         } finally {
           if (mounted) {
             state = state.copyWith(isPingingAll: false);
           }
         }
-        final best = pingService.pickBestProfile(profiles, pingMap);
         if (best != null) {
           profile = best;
           _smartLockedProfileId = best.id;
+          final livePing = state.profilePings[best.id] ??
+              state.serverBenchmarks[best.id]?.ttfbMs;
           state = state.copyWith(
             activeProfile: best,
             smartLockedProfileId: best.id,
-            livePingMs: pingMap[best.id],
+            livePingMs: livePing,
           );
           await storage.saveActiveProfileId(best.id);
         }

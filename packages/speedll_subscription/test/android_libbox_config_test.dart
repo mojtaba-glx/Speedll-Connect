@@ -314,5 +314,67 @@ void main() {
         equals(const <String>['10.0.0.2/32', 'fd00::2/128']),
       );
     });
+
+    test('defaults directDnsServer to 8.8.8.8 and enableIpv6 to true (prefer_ipv6)', () {
+      const defaults = SingboxRoutingOptions();
+      expect(defaults.directDnsServer, equals('8.8.8.8'));
+      expect(defaults.enableIpv6, isTrue);
+
+      final config = converter.buildAndroidLibboxConfig(profile);
+      final dns = config['dns'] as Map<String, dynamic>;
+      final servers = dns['servers'] as List<Map<String, dynamic>>;
+      final direct = servers.firstWhere((s) => s['tag'] == 'dns-direct');
+
+      expect(dns['strategy'], equals('prefer_ipv6'));
+      expect(direct['type'], equals('udp'));
+      expect(direct['server'], equals('8.8.8.8'));
+      expect(direct['server_port'], equals(53));
+    });
+
+    test('buildSmartProbeConfig builds isolated mixed inbounds without tun', () {
+      const wgProfile = ServerProfile(
+        id: 'wg-probe',
+        displayName: 'WG Probe',
+        protocol: 'wireguard',
+        source: ProfileSource.manual,
+        serverAddress: '198.51.100.120',
+        serverPort: 51820,
+        extraParams: <String, dynamic>{
+          'privateKey': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+          'publicKey': 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=',
+          'localAddress': '10.0.0.2/32',
+        },
+      );
+
+      final config = converter.buildSmartProbeConfig(
+        const <ServerProfile>[profile, wgProfile],
+        const <int>[21001, 21002],
+      );
+
+      final inbounds = config['inbounds'] as List<Map<String, dynamic>>;
+      expect(inbounds, hasLength(2));
+      expect(inbounds.any((i) => i['type'] == 'tun'), isFalse);
+      expect(inbounds[0]['type'], equals('mixed'));
+      expect(inbounds[0]['listen'], equals('127.0.0.1'));
+      expect(inbounds[0]['listen_port'], equals(21001));
+      expect(inbounds[1]['listen_port'], equals(21002));
+
+      final outbounds = config['outbounds'] as List<Map<String, dynamic>>;
+      expect(outbounds.any((o) => o['tag'] == 'probe-out-0'), isTrue);
+      expect(outbounds.any((o) => o['tag'] == 'proxy'), isFalse);
+
+      final endpoints = config['endpoints'] as List<Map<String, dynamic>>;
+      expect(endpoints, hasLength(1));
+      expect(endpoints.first['tag'], equals('probe-out-1'));
+
+      final route = config['route'] as Map<String, dynamic>;
+      final rules = route['rules'] as List<Map<String, dynamic>>;
+      expect(rules[0]['outbound'], equals('probe-out-0'));
+      expect(rules[1]['outbound'], equals('probe-out-1'));
+
+      final dns = config['dns'] as Map<String, dynamic>;
+      expect(dns['final'], equals('dns-direct'));
+      expect(dns['strategy'], equals('prefer_ipv6'));
+    });
   });
 }

@@ -184,11 +184,12 @@ void main() {
             region: RoutingRegion.global,
             bypassLan: false,
             bypassIranDomains: false,
+            directDnsServer: '178.22.122.100',
             remoteDnsServer: '8.8.8.8',
             enableTrafficSniffing: true,
             enableMux: true,
             killSwitch: true,
-            enableIpv6: true,
+            enableIpv6: false,
           ),
         );
     await container
@@ -204,7 +205,8 @@ void main() {
 
     final connState = container.read(connectionControllerProvider);
     expect(connState.isSmartMode, isFalse);
-    expect(connState.routingOptions.enableIpv6, isFalse);
+    expect(connState.routingOptions.enableIpv6, isTrue);
+    expect(connState.routingOptions.directDnsServer, equals('8.8.8.8'));
     expect(connState.routingOptions.enableMux, isFalse);
     expect(connState.routingOptions.killSwitch, isFalse);
     expect(connState.routingOptions.enableTrafficSniffing, isFalse);
@@ -245,7 +247,7 @@ void main() {
       httpGet: (_) async => (
         statusCode: 200,
         body: jsonEncode(<String, dynamic>{
-          'tag_name': 'v1.12.0',
+          'tag_name': 'v1.13.0',
           'html_url': AppVersion.releasesUrl,
           'draft': false,
           'prerelease': false,
@@ -316,7 +318,7 @@ void main() {
     await tester.scrollUntilVisible(updateTile, -200);
     await tester.tap(updateTile);
     await tester.pumpAndSettle();
-    expect(find.text('نسخه جدید v1.12.0 منتشر شد'), findsOneWidget);
+    expect(find.text('نسخه جدید v1.13.0 منتشر شد'), findsOneWidget);
     await tester.tap(find.text('بستن'));
     await tester.pumpAndSettle();
 

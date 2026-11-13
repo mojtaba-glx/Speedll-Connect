@@ -390,4 +390,40 @@ class AndroidVpnEngineAdapter implements ConnectionEngine {
       return 'unsupported';
     }
   }
+
+  /// Runs Stage 2/3 real-tunnel verification and Download+Upload speed tests
+  /// natively through `SmartSpeedProbe` on Android.
+  Future<List<Map<String, dynamic>>> benchmarkCandidates(
+    String configJson,
+    List<String> candidateIds, {
+    int maxFinalists = 5,
+  }) async {
+    try {
+      final raw = await _methodChannel.invokeMethod<List<dynamic>>(
+        'benchmarkCandidates',
+        <String, dynamic>{
+          'configJson': configJson,
+          'candidateIds': candidateIds,
+          'maxFinalists': maxFinalists,
+        },
+      );
+      if (raw == null) return const <Map<String, dynamic>>[];
+      return raw
+          .whereType<Map<dynamic, dynamic>>()
+          .map((m) => Map<String, dynamic>.from(m))
+          .toList();
+    } catch (_) {
+      return const <Map<String, dynamic>>[];
+    }
+  }
+
+  /// Cancels any active native speed benchmark immediately.
+  Future<bool> cancelBenchmark() async {
+    try {
+      final res = await _methodChannel.invokeMethod<bool>('cancelBenchmark');
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

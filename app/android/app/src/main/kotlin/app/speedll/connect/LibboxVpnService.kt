@@ -92,6 +92,12 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
         @Volatile
         private var activeInstance: LibboxVpnService? = null
 
+        fun protectSocketFd(fd: Int): Boolean {
+            if (!isRunning) return true
+            val instance = activeInstance ?: return false
+            return instance.protect(fd)
+        }
+
         var statusCallback: ((String) -> Unit)? = null
 
         fun connectedElapsedSeconds(): Long {
@@ -542,6 +548,7 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
 
             updateStatus("connecting")
             updateNotification("در حال راه‌اندازی هسته sing-box...")
+            SmartSpeedProbe.cancelActiveProbe()
             DefaultNetworkMonitor.start(this, this)
 
             val server = CommandServer(this, platformInterface)
@@ -977,7 +984,12 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
 
     private fun stopForegroundCompat() {
         if (foregroundStarted) {
-            stopForeground(Service.STOP_FOREGROUND_REMOVE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(Service.STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
             foregroundStarted = false
         }
     }
@@ -985,7 +997,9 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
     private fun updateStatus(phase: String) {
         mainHandler.post {
             statusCallback?.invoke(phase)
-            if (phase != EVENT_DNS_CLEARED) {
+            if (phase != EVENT_DNS_CLEARED &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
+            ) {
                 SpeedllTileService.requestTileUpdate(this)
             }
         }
@@ -1010,7 +1024,9 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
             activeInstance = null
         }
         stopTunnelInternal(notifyDisconnected = !stopping)
-        SpeedllTileService.requestTileUpdate(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            SpeedllTileService.requestTileUpdate(this)
+        }
         worker.shutdownNow()
         super.onDestroy()
     }

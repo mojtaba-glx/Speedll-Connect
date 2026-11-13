@@ -288,8 +288,8 @@ void main() {
       AppVersion.fullVersion,
       equals('${AppVersion.versionName} (Build ${AppVersion.buildNumber})'),
     );
-    expect(AppVersion.versionName, equals('1.11.0'));
-    expect(AppVersion.buildNumber, equals(19));
+    expect(AppVersion.versionName, equals('1.12.0'));
+    expect(AppVersion.buildNumber, equals(20));
 
     final winAdapter = WindowsVpnEngineAdapter(useTunAdapter: true);
     final desktopConfig =
@@ -643,7 +643,7 @@ void main() {
   });
 
   testWidgets(
-      'Settings IPv6 toggle defaults OFF, persists enableIpv6, Home displays IPv6 badge & decoded base64 sub title',
+      'Settings IPv6 toggle defaults ON (with 8.8.8.8 direct DNS), persists enableIpv6, Home displays IPv6 badge & decoded base64 sub title',
       (tester) async {
     const storage = SecureProfileStorage();
     await storage.saveAppLanguageCode('fa');
@@ -696,11 +696,12 @@ void main() {
 
     expect(find.text('2001:db8::abcd:1234'), findsOneWidget);
 
-    // Verify enableIpv6 defaults to false before toggling
+    // Verify enableIpv6 defaults to true and directDnsServer defaults to 8.8.8.8
     final initialRouting = await storage.loadRoutingOptions();
-    expect(initialRouting.enableIpv6, isFalse);
+    expect(initialRouting.enableIpv6, isTrue);
+    expect(initialRouting.directDnsServer, equals('8.8.8.8'));
 
-    // Navigate to Settings and toggle IPv6 Support ON
+    // Navigate to Settings and toggle IPv6 Support OFF then back ON
     await tester.tap(find.byIcon(Icons.settings_rounded));
     await tester.pumpAndSettle();
 
@@ -713,8 +714,14 @@ void main() {
     await tester.tap(find.text('پشتیبانی از IPv6'));
     await tester.pumpAndSettle();
 
-    final updatedRouting = await storage.loadRoutingOptions();
-    expect(updatedRouting.enableIpv6, isTrue);
+    final toggledOffRouting = await storage.loadRoutingOptions();
+    expect(toggledOffRouting.enableIpv6, isFalse);
+
+    await tester.tap(find.text('پشتیبانی از IPv6'));
+    await tester.pumpAndSettle();
+
+    final toggledOnRouting = await storage.loadRoutingOptions();
+    expect(toggledOnRouting.enableIpv6, isTrue);
   });
 
   test(

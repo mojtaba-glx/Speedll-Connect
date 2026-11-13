@@ -327,6 +327,39 @@ class MainActivity : FlutterActivity() {
                     "isRunning" -> {
                         result.success(LibboxVpnService.isRunning)
                     }
+                    "benchmarkCandidates" -> {
+                        val configJson = call.argument<String>("configJson")
+                        val candidateIds = call.argument<List<String>>("candidateIds")
+                        val maxFinalists = call.argument<Int>("maxFinalists") ?: 5
+                        if (configJson.isNullOrBlank() || candidateIds.isNullOrEmpty()) {
+                            result.success(emptyList<Map<String, Any?>>())
+                        } else {
+                            val appCtx = applicationContext
+                            Thread {
+                                try {
+                                    val probeResults = SmartSpeedProbe.benchmarkCandidates(
+                                        context = appCtx,
+                                        configJson = configJson,
+                                        candidateIds = candidateIds,
+                                        maxFinalists = maxFinalists,
+                                    )
+                                    runOnUiThread { result.success(probeResults) }
+                                } catch (e: Throwable) {
+                                    runOnUiThread {
+                                        result.error(
+                                            "BENCHMARK_ERROR",
+                                            e.message ?: "Smart speed benchmark failed",
+                                            null,
+                                        )
+                                    }
+                                }
+                            }.start()
+                        }
+                    }
+                    "cancelBenchmark" -> {
+                        SmartSpeedProbe.cancelActiveProbe()
+                        result.success(true)
+                    }
                     "getNativeTunnelState" -> {
                         result.success(
                             mapOf(

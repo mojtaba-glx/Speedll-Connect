@@ -33,10 +33,11 @@ class _LanguageOnboardingDialogState
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: Padding(
         padding: const EdgeInsets.all(22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             const Icon(
               Icons.translate_rounded,
               color: Color(0xFF4ADE80),
@@ -81,6 +82,26 @@ class _LanguageOnboardingDialogState
               detectedLabel: 'Device Default',
               onTap: () => setState(() => _selected = AppLanguage.en),
             ),
+            const SizedBox(height: 10),
+            _LanguageCardOption(
+              title: 'Русский',
+              flag: '🇷🇺',
+              isSelected: _selected == AppLanguage.ru,
+              isDetectedDefault:
+                  localeState.detectedDeviceLanguage == AppLanguage.ru,
+              detectedLabel: 'Язык устройства',
+              onTap: () => setState(() => _selected = AppLanguage.ru),
+            ),
+            const SizedBox(height: 10),
+            _LanguageCardOption(
+              title: '简体中文',
+              flag: '🇨🇳',
+              isSelected: _selected == AppLanguage.zh,
+              isDetectedDefault:
+                  localeState.detectedDeviceLanguage == AppLanguage.zh,
+              detectedLabel: '系统检测语言',
+              onTap: () => setState(() => _selected = AppLanguage.zh),
+            ),
             const SizedBox(height: 20),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -105,9 +126,10 @@ class _LanguageOnboardingDialogState
                   fontWeight: FontWeight.w800,
                   fontSize: 15,
                 ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
