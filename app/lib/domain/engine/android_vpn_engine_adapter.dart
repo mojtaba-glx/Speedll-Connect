@@ -7,6 +7,24 @@ import '../diagnostics/diagnostic_error_mapper.dart';
 import '../ping/ping_service.dart';
 import 'connection_engine.dart';
 
+/// OS-level power & background network policies affecting [LibboxVpnService].
+class PowerAndBackgroundStatus {
+  const PowerAndBackgroundStatus({
+    required this.ignoringBatteryOptimizations,
+    this.backgroundRestricted = false,
+    this.dataSaverRestricted = false,
+  });
+
+  final bool ignoringBatteryOptimizations;
+  final bool backgroundRestricted;
+  final bool dataSaverRestricted;
+
+  bool get hasAnyRestriction =>
+      !ignoringBatteryOptimizations ||
+      backgroundRestricted ||
+      dataSaverRestricted;
+}
+
 /// Live throughput and session total byte counts reported by Android [MainActivity].
 class TrafficStatsSnapshot {
   const TrafficStatsSnapshot({
@@ -300,11 +318,59 @@ class AndroidVpnEngineAdapter implements ConnectionEngine {
     }
   }
 
+  /// Inspects Android Battery Optimization, App Background Restriction (API 28+),
+  /// and Data Saver cellular restriction (API 24+) without extra permissions.
+  Future<PowerAndBackgroundStatus> getPowerAndBackgroundStatus() async {
+    try {
+      final dynamic raw = await _methodChannel.invokeMethod<dynamic>(
+        'getPowerAndBackgroundStatus',
+      );
+      if (raw is Map<dynamic, dynamic>) {
+        return PowerAndBackgroundStatus(
+          ignoringBatteryOptimizations:
+              raw['ignoringBatteryOptimizations'] == true,
+          backgroundRestricted: raw['backgroundRestricted'] == true,
+          dataSaverRestricted: raw['dataSaverRestricted'] == true,
+        );
+      }
+    } catch (_) {
+      // Fall back on legacy method stubs or tests.
+    }
+    final unrestricted = await isIgnoringBatteryOptimizations();
+    return PowerAndBackgroundStatus(
+      ignoringBatteryOptimizations: unrestricted,
+    );
+  }
+
   /// Launches Android's system Battery Optimization settings screen.
   Future<bool> openBatteryOptimizationSettings() async {
     try {
       final res = await _methodChannel.invokeMethod<bool>(
         'openBatteryOptimizationSettings',
+      );
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Launches Android's App Info settings page (helpful on MIUI/HyperOS & OneUI).
+  Future<bool> openAppDetailsSettings() async {
+    try {
+      final res = await _methodChannel.invokeMethod<bool>(
+        'openAppDetailsSettings',
+      );
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Launches Android's Unrestricted Data Usage page for this app (API 24+).
+  Future<bool> openDataSaverSettings() async {
+    try {
+      final res = await _methodChannel.invokeMethod<bool>(
+        'openDataSaverSettings',
       );
       return res ?? false;
     } catch (_) {

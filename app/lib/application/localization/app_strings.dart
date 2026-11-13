@@ -91,6 +91,7 @@ class AppStrings {
       : 'Are you sure you want to delete "$name" and all its servers?';
   String get confirmDelete => isFa ? 'حذف قطعی' : 'Delete';
   String get cancelAction => isFa ? 'انصراف' : 'Cancel';
+  String get closeAction => isFa ? 'بستن' : 'Close';
   String get manualConfigsSectionTitle =>
       isFa ? 'کانفیگ‌های دستی / تکی' : 'Manual Configs';
   String get clearManualConfigsPrompt => isFa
@@ -361,6 +362,140 @@ class AppStrings {
   String get batteryUnrestrictedBadge =>
       isFa ? 'بدون محدودیت' : 'Unrestricted';
   String get batteryRestrictedBadge => isFa ? 'محدودشده' : 'Restricted';
+  String get batteryBgRestrictedBadge =>
+      isFa ? 'محدودیت پس‌زمینه!' : 'Bg Restricted!';
+  String get batteryDataSaverBadge =>
+      isFa ? 'محدودیت دیتا!' : 'Data Restricted!';
+  String get powerGuideTitle => isFa
+      ? 'بهینه‌سازی باتری و فعالیت پس‌زمینه'
+      : 'Battery & Background Settings';
+  String powerGuideBody({
+    required bool ignoringBattery,
+    required bool backgroundRestricted,
+    required bool dataSaverRestricted,
+  }) {
+    if (isFa) {
+      final statusLines = <String>[
+        '• معافیت بهینه‌سازی باتری: ${ignoringBattery ? "فعال (بدون محدودیت)" : "غیرفعال (ممکن است در خواب متوقف شود)"}',
+        '• محدودیت فعالیت پس‌زمینه اندروید: ${backgroundRestricted ? "فعال! (علت قطع ارتباط در خواب موبایل)" : "آزاد"}',
+        '• محدودیت دیتای پس‌زمینه (Data Saver): ${dataSaverRestricted ? "فعال! (دیتای موبایل در پس‌زمینه مسدود می‌شود)" : "آزاد"}',
+      ].join('\n');
+      return '$statusLines\n\nبرای جلوگیری از قطع شدن اینترنت در زمان قفل صفحه روی گوشی‌های شیائومی (MIUI / HyperOS) و سامسونگ:\n۱. در تنظیمات باتری برنامه، گزینه «بدون محدودیت / No restrictions» را انتخاب کنید.\n۲. در تنظیمات برنامه (App Info)، دسترسی «داده پس‌زمینه / Allow background data usage» را روشن نگه دارید.\n\nنکته: برنامه هنگام بیدار شدن صفحه و باز کردن قفل، سوکت‌های خواب‌رفته را به‌صورت خودکار بازیابی می‌کند.';
+    }
+    final statusLines = <String>[
+      '• Battery Optimization Exemption: ${ignoringBattery ? "Unrestricted" : "Optimized (may sleep)"}',
+      '• OS Background Restriction: ${backgroundRestricted ? "RESTRICTED (kills mobile sockets on screen off)" : "Allowed"}',
+      '• Background Data Saver: ${dataSaverRestricted ? "ENABLED (blocks background cellular sockets)" : "Allowed"}',
+    ].join('\n');
+    return '$statusLines\n\nTo prevent stalled traffic after screen-off on Xiaomi (MIUI/HyperOS) & Samsung (OneUI):\n1. Set App Battery Usage to "Unrestricted / No restrictions".\n2. In App Info -> Mobile Data, enable "Allow background data usage".\n\nNote: Speedll Connect also automatically resets stale sleep sockets when the screen wakes or unlocks.';
+  }
+
+  String get openBatterySettingsButton =>
+      isFa ? 'تنظیمات باتری اندروید' : 'Battery Optimization Settings';
+  String get openAppSettingsButton => isFa
+      ? 'تنظیمات برنامه (شیائومی / سامسونگ)'
+      : 'App Info (Xiaomi / Samsung)';
+  String get openDataSaverButton =>
+      isFa ? 'آزادسازی دیتای پس‌زمینه' : 'Allow Background Data';
+
+  // About Us, Updates, Legal & Reset Settings
+  String get aboutUsTitle => isFa ? 'درباره ما' : 'About Us';
+  String get aboutUsSubtitle => isFa
+      ? 'نسخه برنامه و هسته، شرایط استفاده، حریم خصوصی، مجوزها، کد منبع و تلگرام'
+      : 'App & core version, Terms, Privacy, Licenses, Source & Telegram';
+  String get appUpdateTitle => isFa ? 'به‌روزرسانی برنامه' : 'App Update';
+  String get appUpdateSubtitle => isFa
+      ? 'بررسی انتشار نسخه جدید از گیت‌هاب'
+      : 'Check official GitHub Releases for new versions';
+  String get checkingUpdatesLabel =>
+      isFa ? 'در حال بررسی نسخه جدید...' : 'Checking for updates...';
+  String updateAvailableTitle(String version) => isFa
+      ? 'نسخه جدید $version منتشر شد'
+      : 'Update $version Available';
+  String updateAvailableBody(String current, String latest) => isFa
+      ? 'نسخه فعلی شما: $current\nجدیدترین نسخه رسمی: $latest'
+      : 'Installed version: $current\nLatest official release: $latest';
+  String get upToDateTitle => isFa ? 'برنامه به‌روز است' : 'You Are Up to Date';
+  String upToDateBody(String version) => isFa
+      ? 'شما هم‌اکنون از آخرین نسخه رسمی ($version) استفاده می‌کنید.'
+      : 'You are currently running the latest official release ($version).';
+  String get noPublishedReleaseTitle =>
+      isFa ? 'انتشار عمومی جدیدی ثبت نشده است' : 'No Published Release Yet';
+  String get noPublishedReleaseBody => isFa
+      ? 'هنوز فایل نصب جدیدی در بخش Releases مخزن منتشر نشده است. می‌توانید صفحه انتشارها را در مرورگر بررسی کنید.'
+      : 'No public release package was found on GitHub Releases yet. You can open the Releases page directly.';
+  String get updateCheckFailedTitle =>
+      isFa ? 'خطا در بررسی به‌روزرسانی' : 'Update Check Failed';
+  String get updateCheckFailedBody => isFa
+      ? 'امکان دریافت اطلاعات نسخه از گیت‌هاب وجود نداشت. اتصال اینترنت را بررسی کنید یا صفحه انتشارها را باز کنید.'
+      : 'Could not reach GitHub Releases. Please verify your internet connection or open the Releases page.';
+  String get downloadUpdateButton =>
+      isFa ? 'دریافت از گیت‌هاب' : 'Download from GitHub';
+  String get openReleasesButton =>
+      isFa ? 'صفحه انتشارها (GitHub)' : 'Open Releases Page';
+  String get recheckUpdatesButton => isFa ? 'بررسی مجدد' : 'Check Again';
+  String get appTagline => isFa
+      ? 'کلاینت مدرن و متمرکز بر حریم خصوصی مبتنی بر هسته sing-box'
+      : 'Modern, privacy-focused VPN client powered by sing-box';
+  String get versionAndUpdateSection =>
+      isFa ? 'نسخه و به‌روزرسانی' : 'Version & Updates';
+  String get legalAndPrivacySection =>
+      isFa ? 'قوانین، حریم خصوصی و مجوزها' : 'Legal, Privacy & Licenses';
+  String get sourceAndCommunitySection =>
+      isFa ? 'کد منبع و راه‌های ارتباطی' : 'Source Code & Community';
+  String get termsOfServiceTitle =>
+      isFa ? 'شرایط استفاده از خدمات' : 'Terms of Service';
+  String get termsOfServiceBody => isFa
+      ? '۱. Speedll Connect صرفاً یک کلاینت نرم‌افزاری مدیریت اتصال شبکه است و هیچ سرور یا اشتراک پیش‌فرضی از طرف سازنده ارائه نمی‌شود.\n\n۲. مسئولیت تهیه، اعتبار و انطباق استفاده از کانفیگ‌ها و لینک‌های اشتراک واردشده با قوانین جاری بر عهده کاربر است.\n\n۳. نرم‌افزار «همان‌گونه که هست» (As-Is) و بدون تضمین پایداری سرورهای شخص ثالث ارائه می‌شود؛ با این حال تیم توسعه متعهد به بهبود مداوم امنیت و کیفیت برنامه است.\n\n۴. حقوق مالکیت معنوی هسته‌ها و کتابخانه‌های متن‌باز متعلق به نویسندگان اصلی آن‌هاست.'
+      : '1. Speedll Connect is strictly a client-side tunnel manager and does not bundle, operate, or sell any default VPN servers or subscriptions.\n\n2. Users are solely responsible for the configuration links and subscriptions they import and for lawful use under applicable regulations.\n\n3. This software is provided "as-is" without warranty regarding third-party server uptime or availability.\n\n4. All upstream open-source engines and libraries remain the property of their respective authors and licenses.';
+  String get privacyPolicyTitle =>
+      isFa ? 'سیاست حفظ حریم خصوصی' : 'Privacy Policy';
+  String get privacyPolicyBody => isFa
+      ? '• بدون ردیابی و تبلیغات: Speedll Connect هیچ‌گونه SDK تبلیغاتی، ردیاب رفتاری یا ابزار آنالیتیکس ندارد.\n\n• ذخیره‌سازی کاملاً محلی و رمزنگاری‌شده: پروفایل‌ها، کلیدها و تنظیمات شما صرفاً روی دستگاه خودتان و در حافظه امن Android Keystore نگهداری می‌شوند (پشتیبان‌گیری ابری غیرفعال است).\n\n• ارتباطات شبکه: اتصال شبکه فقط زمانی برقرار می‌شود که به سرور انتخابی خود متصل شوید، اشتراک‌هایتان را به‌روز کنید، پینگ بگیرید یا خودتان دکمه «به‌روزرسانی برنامه» (ارتباط با api.github.com) را لمس کنید.\n\n• گزارش عیب‌یابی: هنگام کپی گزارش وضعیت، تمام رمزها، UUIDها و توکن‌های حساس به‌صورت خودکار حذف می‌شوند.'
+      : '• Zero Telemetry & Zero Ads: Speedll Connect includes no advertising SDKs, analytics trackers, or telemetry.\n\n• Encrypted Local-Only Storage: Server profiles, secrets, and settings remain strictly on your device using Android Keystore encrypted storage (cloud backup disabled).\n\n• Network Activity: Network requests occur solely when you connect to your chosen servers, refresh your subscription URLs, test ping, or manually check for updates via api.github.com.\n\n• Redacted Diagnostics: Diagnostic reports automatically scrub passwords, UUIDs, and tokens.';
+  String get thirdPartyLicensesTitle =>
+      isFa ? 'مجوزهای شخص ثالث' : 'Third-Party Licenses';
+  String get thirdPartyLicensesSummary => isFa
+      ? 'Speedll Connect از پروژه‌ها و کتابخانه‌های متن‌باز زیر استفاده می‌کند:\n\n• sing-box / libbox (v1.14.4) — GNU GPL v3.0+\n• Flutter & Dart SDK — BSD 3-Clause License\n• flutter_riverpod — MIT License\n• ZXing Core (QR Encoder) — Apache License 2.0\n• flutter_secure_storage — BSD 3-Clause License\n\nوضعیت مجوز پروژه نهایی Speedll Connect نیز پیش از توزیع عمومی مطابق فایل LICENSE-PENDING.md و قوانین هسته upstream بررسی می‌شود.'
+      : 'Speedll Connect builds upon the following open-source components:\n\n• sing-box / libbox (v1.14.4) — GNU GPL v3.0+\n• Flutter & Dart SDK — BSD 3-Clause License\n• flutter_riverpod — MIT License\n• ZXing Core (QR Encoder) — Apache License 2.0\n• flutter_secure_storage — BSD 3-Clause License\n\nNotice: Final Speedll Connect project licensing terms remain subject to upstream engine compliance as noted in LICENSE-PENDING.md.';
+  String get viewAllPackageLicensesButton =>
+      isFa ? 'مشاهده کامل مجوزهای کتابخانه‌ها' : 'View Full Library Licenses';
+  String get sourceCodeTitle => isFa ? 'کد منبع (Source Code)' : 'Source Code';
+  String get sourceCodeSubtitle => 'github.com/mojtaba-glx/Speedll-Connect';
+  String get sourceCodeCopiedToast => isFa
+      ? 'نشانی مخزن کد منبع کپی شد.'
+      : 'Source repository URL copied.';
+  String get telegramChannelTitle =>
+      isFa ? 'کانال تلگرام' : 'Telegram Channel';
+  String get telegramComingSoonBadge => isFa ? 'به‌زودی' : 'Soon';
+  String get telegramSubtitleConfigured => isFa
+      ? 'عضویت در کانال رسمی برای اطلاعیه‌ها و نسخه‌های جدید'
+      : 'Join the official channel for announcements & releases';
+  String get telegramSubtitlePending => isFa
+      ? 'نشانی کانال رسمی در این نسخه هنوز ثبت نشده است'
+      : 'Official channel handle pending in this build';
+  String get telegramNotConfiguredBody => isFa
+      ? 'نشانی کانال رسمی تلگرام هنوز برای این نسخه ثبت نشده است. برای دریافت اطلاعیه‌ها و نسخه‌های جدید می‌توانید بخش Releases مخزن گیت‌هاب را دنبال کنید.'
+      : 'No official Telegram channel URL has been configured for this build yet. You can follow GitHub Releases for official updates.';
+  String get linkOpenFailedToast => isFa
+      ? 'مرورگر یافت نشد؛ آدرس در کلیپ‌بورد کپی شد.'
+      : 'Could not open browser; link copied instead.';
+
+  String get resetSettingsSectionTitle => isFa ? 'بازنشانی' : 'Reset';
+  String get resetSettingsTitle =>
+      isFa ? 'بازنشانی تنظیمات' : 'Reset Settings';
+  String get resetSettingsSubtitle => isFa
+      ? 'بازگردانی مسیریابی، DNS، تم، زبان و حالت هوشمند به پیش‌فرض (سرورها حفظ می‌شوند)'
+      : 'Restore routing, DNS, theme, language & smart mode to defaults (servers kept)';
+  String get resetSettingsConfirmTitle =>
+      isFa ? 'بازنشانی تنظیمات به پیش‌فرض؟' : 'Reset All Settings?';
+  String get resetSettingsConfirmBody => isFa
+      ? 'تمامی تنظیمات مسیریابی، DNS، IPv6، Sniffing، Mux، Kill Switch، تم و زبان به حالت پیش‌فرض بازمی‌گردد. سرورها و لینک‌های اشتراک شما حذف نمی‌شوند.'
+      : 'All routing, DNS, IPv6, Sniffing, Mux, Kill Switch, theme, and language options will return to defaults. Your saved servers and subscriptions will stay intact.';
+  String get resetSettingsConfirmAction => isFa ? 'بازنشانی' : 'Reset';
+  String get resetSettingsDoneToast => isFa
+      ? 'تمامی تنظیمات به حالت پیش‌فرض بازنشانی شد.'
+      : 'All settings restored to defaults.';
 
   // Android Quick Settings Tile
   String get quickSettingsTileTitle => isFa

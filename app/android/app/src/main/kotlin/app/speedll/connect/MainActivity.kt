@@ -2,13 +2,16 @@ package app.speedll.connect
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.StatusBarManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.Icon
+import android.net.ConnectivityManager
 import android.net.TrafficStats
+import android.net.Uri
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -254,6 +257,31 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         }
                     }
+                    "openExternalUrl" -> {
+                        val rawUrl = call.argument<String>("url")?.trim().orEmpty()
+                        val uri = try {
+                            Uri.parse(rawUrl)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (uri == null ||
+                            uri.scheme?.lowercase() != "https" ||
+                            uri.host.isNullOrBlank()
+                        ) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val browserIntent = Intent(Intent.ACTION_VIEW, uri).apply {
+                                addCategory(Intent.CATEGORY_BROWSABLE)
+                                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                            }
+                            startActivity(browserIntent)
+                            result.success(true)
+                        } catch (_: Exception) {
+                            result.success(false)
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -329,6 +357,34 @@ class MainActivity : FlutterActivity() {
                             result.success(true)
                         }
                     }
+                    "getPowerAndBackgroundStatus" -> {
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+                        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                        val ignoringBattery = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            pm?.isIgnoringBatteryOptimizations(packageName) == true
+                        } else {
+                            true
+                        }
+                        val bgRestricted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            am?.isBackgroundRestricted == true
+                        } else {
+                            false
+                        }
+                        val dataSaverRestricted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            cm?.restrictBackgroundStatus ==
+                                ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+                        } else {
+                            false
+                        }
+                        result.success(
+                            mapOf(
+                                "ignoringBatteryOptimizations" to ignoringBattery,
+                                "backgroundRestricted" to bgRestricted,
+                                "dataSaverRestricted" to dataSaverRestricted,
+                            ),
+                        )
+                    }
                     "openBatteryOptimizationSettings" -> {
                         try {
                             val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).apply {
@@ -339,6 +395,19 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Exception) {
                             result.success(false)
                         }
+                    }
+                    "openAppDetailsSettings" -> {
+                        result.success(openAppSettingsScreen(Settings.ACTION_APPLICATION_DETAILS_SETTINGS))
+                    }
+                    "openDataSaverSettings" -> {
+                        val opened = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            openAppSettingsScreen(Settings.ACTION_IGNORE_BACKGROUND_DATA_RESTRICTIONS_SETTINGS)
+                        } else {
+                            false
+                        }
+                        result.success(
+                            if (opened) true else openAppSettingsScreen(Settings.ACTION_APPLICATION_DETAILS_SETTINGS),
+                        )
                     }
                     "canRequestAddQuickSettingsTile" -> {
                         result.success(Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
@@ -482,7 +551,21 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         isUiResumed = true
+        LibboxVpnService.notifyUiResumed()
         syncTrafficSampler()
+    }
+
+    private fun openAppSettingsScreen(action: String): Boolean {
+        return try {
+            val intent = Intent(action).apply {
+                data = Uri.fromParts("package", packageName, null)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK
+            }
+            startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     override fun onPause() {

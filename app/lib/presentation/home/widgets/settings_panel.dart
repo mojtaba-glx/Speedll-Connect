@@ -9,7 +9,9 @@ import '../../../application/connection/connection_controller.dart';
 import '../../../application/localization/app_strings.dart';
 import '../../../application/localization/locale_controller.dart';
 import '../../../application/theme/theme_controller.dart';
+import '../../../domain/engine/android_vpn_engine_adapter.dart';
 import '../../../domain/version/app_version.dart';
+import 'about_app_page.dart';
 
 /// Modern iOS/Material 3 styled categorized Settings panel.
 /// Grouped in clean rounded cards with icon badges, category labels,
@@ -312,7 +314,7 @@ class SettingsPanel extends ConsumerWidget {
           ),
           const SizedBox(height: 18),
 
-          // Category 5: About & Diagnostics (درباره و پشتیبانی)
+          // Category 5: About Us, Updates & Diagnostics (درباره ما و به‌روزرسانی)
           _CategoryLabel(label: strings.aboutSectionTitle, palette: palette),
           _GroupCard(
             palette: palette,
@@ -321,17 +323,31 @@ class SettingsPanel extends ConsumerWidget {
                 icon: Icons.info_rounded,
                 iconColor: const Color(0xFF0EA5E9),
                 iconBg: const Color(0xFF0EA5E9).withOpacity(0.14),
-                title: strings.appVersionLabel,
-                trailingValue: AppVersion.fullVersion,
+                title: strings.aboutUsTitle,
+                subtitle: strings.aboutUsSubtitle,
+                trailingValue: 'v${AppVersion.versionName}',
                 palette: palette,
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AboutAppPage(),
+                    ),
+                  );
+                },
               ),
               _SettingsTile(
-                icon: Icons.memory_rounded,
-                iconColor: const Color(0xFF14B8A6),
-                iconBg: const Color(0xFF14B8A6).withOpacity(0.14),
-                title: strings.coreEngineLabel,
-                trailingValue: AppVersion.coreEngineVersion,
+                icon: Icons.system_update_rounded,
+                iconColor: const Color(0xFF10B981),
+                iconBg: const Color(0xFF10B981).withOpacity(0.14),
+                title: strings.appUpdateTitle,
+                subtitle: strings.appUpdateSubtitle,
                 palette: palette,
+                onTap: () => showAppUpdateDialog(
+                  context,
+                  ref,
+                  palette,
+                  strings,
+                ),
               ),
               _SettingsTile(
                 icon: Icons.content_copy_rounded,
@@ -342,6 +358,9 @@ class SettingsPanel extends ConsumerWidget {
                 onTap: () async {
                   final profiles = ref.read(profilesListProvider);
                   final subscriptions = ref.read(subscriptionsListProvider);
+                  final powerStatus = await ref
+                      .read(connectionControllerProvider.notifier)
+                      .getPowerAndBackgroundStatus();
                   final report = [
                     'Speedll Connect ${AppVersion.fullVersion}',
                     'Core: ${AppVersion.coreEngineVersion}',
@@ -350,6 +369,7 @@ class SettingsPanel extends ConsumerWidget {
                     'Profiles: ${profiles.length} (Subscriptions: ${subscriptions.length})',
                     'ActiveProtocol: ${connState.activeProfile?.protocol ?? "none"}',
                     'LivePing: ${connState.livePingMs ?? "n/a"} ms',
+                    'Power: batteryUnrestricted=${powerStatus.ignoringBatteryOptimizations}, bgRestricted=${powerStatus.backgroundRestricted}, dataSaverRestricted=${powerStatus.dataSaverRestricted}',
                     'Routing: bypassIran=${routing.bypassIranDomains}, bypassLan=${routing.bypassLan}, remoteDns=${routing.remoteDnsServer}, directDns=${routing.directDnsServer}, sniff=${routing.enableTrafficSniffing}, mux=${routing.enableMux}, killSwitch=${routing.killSwitch}',
                     if (connState.diagnosticCode != null) 'LastCode: ${connState.diagnosticCode}',
                   ].join('\n');
@@ -366,6 +386,32 @@ class SettingsPanel extends ConsumerWidget {
               ),
             ],
           ),
+          const SizedBox(height: 18),
+
+          // Category 6: Reset Settings (بازنشانی تنظیمات)
+          _CategoryLabel(
+            label: strings.resetSettingsSectionTitle,
+            palette: palette,
+          ),
+          _GroupCard(
+            palette: palette,
+            children: [
+              _SettingsTile(
+                icon: Icons.restart_alt_rounded,
+                iconColor: const Color(0xFFEF4444),
+                iconBg: const Color(0xFFEF4444).withOpacity(0.14),
+                title: strings.resetSettingsTitle,
+                subtitle: strings.resetSettingsSubtitle,
+                palette: palette,
+                onTap: () => _showResetSettingsDialog(
+                  context,
+                  ref,
+                  palette,
+                  strings,
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 24),
         ],
       ),
@@ -373,6 +419,75 @@ class SettingsPanel extends ConsumerWidget {
   }
 
   // --- Dialogs ---
+
+  Future<void> _showResetSettingsDialog(
+    BuildContext context,
+    WidgetRef ref,
+    SpeedllThemePalette palette,
+    AppStrings strings,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: palette.dialogBackground,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Row(
+          children: [
+            const Icon(
+              Icons.restart_alt_rounded,
+              color: Color(0xFFEF4444),
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                strings.resetSettingsConfirmTitle,
+                style: TextStyle(
+                  color: palette.textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          strings.resetSettingsConfirmBody,
+          style: TextStyle(
+            color: palette.textPrimary.withOpacity(0.86),
+            fontSize: 13.5,
+            height: 1.5,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(strings.cancelAction),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFEF4444),
+            ),
+            child: Text(strings.resetSettingsConfirmAction),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await ref.read(connectionControllerProvider.notifier).resetAllSettings();
+    await ref.read(themePresetProvider.notifier).resetToDefault();
+    await ref.read(localeControllerProvider.notifier).resetToDefault();
+    if (!context.mounted) return;
+    final updatedStrings = ref.read(appStringsProvider);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(updatedStrings.resetSettingsDoneToast),
+        backgroundColor: const Color(0xFF16A34A),
+      ),
+    );
+  }
 
   Future<void> _handleAddQuickSettingsTile(
     BuildContext context,
@@ -1034,7 +1149,7 @@ class _BatteryOptimizationTile extends ConsumerStatefulWidget {
 
 class _BatteryOptimizationTileState
     extends ConsumerState<_BatteryOptimizationTile> {
-  bool? _isUnrestricted;
+  PowerAndBackgroundStatus? _status;
   AppLifecycleListener? _lifecycleListener;
 
   @override
@@ -1047,11 +1162,11 @@ class _BatteryOptimizationTileState
   }
 
   Future<void> _refreshStatus() async {
-    final unrestricted = await ref
+    final status = await ref
         .read(connectionControllerProvider.notifier)
-        .isIgnoringBatteryOptimizations();
+        .getPowerAndBackgroundStatus();
     if (mounted) {
-      setState(() => _isUnrestricted = unrestricted);
+      setState(() => _status = status);
     }
   }
 
@@ -1061,31 +1176,122 @@ class _BatteryOptimizationTileState
     super.dispose();
   }
 
+  Future<void> _showPowerGuideDialog(PowerAndBackgroundStatus status) async {
+    final palette = widget.palette;
+    final strings = widget.strings;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: palette.dialogBackground,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        title: Row(
+          children: [
+            Icon(
+              status.backgroundRestricted || status.dataSaverRestricted
+                  ? Icons.warning_amber_rounded
+                  : Icons.battery_saver_rounded,
+              color: const Color(0xFFF59E0B),
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                strings.powerGuideTitle,
+                style: TextStyle(color: palette.textPrimary, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Text(
+            strings.powerGuideBody(
+              ignoringBattery: status.ignoringBatteryOptimizations,
+              backgroundRestricted: status.backgroundRestricted,
+              dataSaverRestricted: status.dataSaverRestricted,
+            ),
+            style: TextStyle(
+              color: palette.textPrimary.withOpacity(0.86),
+              fontSize: 13.2,
+              height: 1.5,
+            ),
+          ),
+        ),
+        actions: [
+          if (status.dataSaverRestricted)
+            TextButton(
+              onPressed: () async {
+                Navigator.of(ctx).pop();
+                await ref
+                    .read(connectionControllerProvider.notifier)
+                    .openDataSaverSettings();
+              },
+              child: Text(strings.openDataSaverButton),
+            ),
+          TextButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await ref
+                  .read(connectionControllerProvider.notifier)
+                  .openAppDetailsSettings();
+            },
+            child: Text(strings.openAppSettingsButton),
+          ),
+          FilledButton(
+            onPressed: () async {
+              Navigator.of(ctx).pop();
+              await ref
+                  .read(connectionControllerProvider.notifier)
+                  .openBatteryOptimizationSettings();
+            },
+            style: FilledButton.styleFrom(
+              backgroundColor: palette.primaryAccent,
+            ),
+            child: Text(strings.openBatterySettingsButton),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final badgeText = _isUnrestricted == null
-        ? '...'
-        : (_isUnrestricted!
-            ? widget.strings.batteryUnrestrictedBadge
-            : widget.strings.batteryRestrictedBadge);
+    final status = _status;
+    final String badgeText;
+    final Color statusColor;
+    if (status == null) {
+      badgeText = '...';
+      statusColor = const Color(0xFFF59E0B);
+    } else if (status.backgroundRestricted) {
+      badgeText = widget.strings.batteryBgRestrictedBadge;
+      statusColor = const Color(0xFFEF4444);
+    } else if (status.dataSaverRestricted) {
+      badgeText = widget.strings.batteryDataSaverBadge;
+      statusColor = const Color(0xFFEF4444);
+    } else if (!status.ignoringBatteryOptimizations) {
+      badgeText = widget.strings.batteryRestrictedBadge;
+      statusColor = const Color(0xFFF59E0B);
+    } else {
+      badgeText = widget.strings.batteryUnrestrictedBadge;
+      statusColor = const Color(0xFF10B981);
+    }
 
     return _SettingsTile(
       icon: Icons.battery_saver_rounded,
-      iconColor: _isUnrestricted == true
-          ? const Color(0xFF10B981)
-          : const Color(0xFFF59E0B),
-      iconBg: (_isUnrestricted == true
-              ? const Color(0xFF10B981)
-              : const Color(0xFFF59E0B))
-          .withOpacity(0.14),
+      iconColor: statusColor,
+      iconBg: statusColor.withOpacity(0.14),
       title: widget.strings.batteryOptimizationTitle,
       subtitle: widget.strings.batteryOptimizationSubtitle,
       trailingValue: badgeText,
       palette: widget.palette,
       onTap: () async {
-        await ref
-            .read(connectionControllerProvider.notifier)
-            .openBatteryOptimizationSettings();
+        final latest = _status;
+        if (latest != null && latest.hasAnyRestriction) {
+          await _showPowerGuideDialog(latest);
+        } else {
+          await ref
+              .read(connectionControllerProvider.notifier)
+              .openBatteryOptimizationSettings();
+        }
       },
     );
   }

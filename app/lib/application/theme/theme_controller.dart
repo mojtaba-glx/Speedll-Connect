@@ -248,6 +248,10 @@ class ThemePresetController extends StateNotifier<SpeedllThemePreset> {
     state = preset;
     await storage.saveThemePresetName(preset.name);
   }
+
+  Future<void> resetToDefault() async {
+    await setPreset(SpeedllThemePreset.royalPurple);
+  }
 }
 
 final themeModeProvider =

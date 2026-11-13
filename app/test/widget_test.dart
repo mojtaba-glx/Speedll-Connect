@@ -288,8 +288,8 @@ void main() {
       AppVersion.fullVersion,
       equals('${AppVersion.versionName} (Build ${AppVersion.buildNumber})'),
     );
-    expect(AppVersion.versionName, equals('1.10.2'));
-    expect(AppVersion.buildNumber, equals(18));
+    expect(AppVersion.versionName, equals('1.11.0'));
+    expect(AppVersion.buildNumber, equals(19));
 
     final winAdapter = WindowsVpnEngineAdapter(useTunAdapter: true);
     final desktopConfig =

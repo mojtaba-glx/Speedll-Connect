@@ -964,6 +964,15 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
     return true;
   }
 
+  /// Inspects Android Battery Optimization, Background Restriction, and Data Saver status.
+  Future<PowerAndBackgroundStatus> getPowerAndBackgroundStatus() async {
+    final currentEngine = engine;
+    if (currentEngine is AndroidVpnEngineAdapter) {
+      return currentEngine.getPowerAndBackgroundStatus();
+    }
+    return const PowerAndBackgroundStatus(ignoringBatteryOptimizations: true);
+  }
+
   /// Launches Android's system Battery Optimization settings page.
   Future<bool> openBatteryOptimizationSettings() async {
     final currentEngine = engine;
@@ -971,6 +980,43 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
       return currentEngine.openBatteryOptimizationSettings();
     }
     return false;
+  }
+
+  /// Launches Android's App Info settings page (for MIUI/HyperOS & OneUI background settings).
+  Future<bool> openAppDetailsSettings() async {
+    final currentEngine = engine;
+    if (currentEngine is AndroidVpnEngineAdapter) {
+      return currentEngine.openAppDetailsSettings();
+    }
+    return false;
+  }
+
+  /// Launches Android's Unrestricted Data Usage screen (Data Saver whitelist).
+  Future<bool> openDataSaverSettings() async {
+    final currentEngine = engine;
+    if (currentEngine is AndroidVpnEngineAdapter) {
+      return currentEngine.openDataSaverSettings();
+    }
+    return false;
+  }
+
+  /// Restores routing, DNS, Smart Mode, and persisted preferences to defaults
+  /// while keeping saved profiles and subscriptions intact.
+  Future<void> resetAllSettings() async {
+    PingService.clearDnsCache();
+    await storage.resetSettingsToDefaults();
+    final defaultRegion = Platform.environment.containsKey('FLUTTER_TEST')
+        ? RoutingRegion.auto
+        : RegionDetector.detect();
+    final defaultRouting = SingboxRoutingOptions(region: defaultRegion);
+    _smartLockedProfileId = null;
+    _consecutiveSmartHealthFailures = 0;
+    state = state.copyWith(
+      isSmartMode: false,
+      smartLockedProfileId: null,
+    );
+    await storage.saveSmartModeEnabled(false);
+    await updateRoutingOptions(defaultRouting);
   }
 
   /// Requests adding Speedll Connect's Quick Settings Tile to the system shade (Android 13+).

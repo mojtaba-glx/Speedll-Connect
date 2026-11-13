@@ -119,4 +119,9 @@ class LocaleController extends StateNotifier<LocaleState> {
   Future<void> completeOnboarding(AppLanguage chosenLanguage) async {
     await setLanguage(chosenLanguage, markOnboarded: true);
   }
+
+  Future<void> resetToDefault() async {
+    final detected = _detectDeviceLanguage(isTest: _isTest);
+    await setLanguage(detected, markOnboarded: true);
+  }
 }

@@ -283,4 +283,13 @@ class SecureProfileStorage {
       value: presetName.trim(),
     );
   }
+
+  /// Resets user preferences (routing, DNS, Smart Mode, theme, language)
+  /// back to defaults while preserving saved profiles and subscriptions.
+  Future<void> resetSettingsToDefaults() async {
+    await _storage.delete(key: _routingOptionsKey);
+    await _storage.delete(key: _smartModeKey);
+    await _storage.delete(key: _themePresetKey);
+    await _storage.delete(key: _languageCodeKey);
+  }
 }

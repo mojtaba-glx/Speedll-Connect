@@ -2,6 +2,17 @@
 
 All notable changes to Speedll Connect will be documented here.
 
+## [1.11.0] - 2026-11-13
+
+- **Mobile Data & Screen-Off / Background Restriction Sleep Recovery (HyperOS/MIUI & Samsung OneUI):**
+  - Added `NetworkCallback.onBlockedStatusChanged` handling in `DefaultNetworkMonitor` plus `recheckOnWake()` so OS/OEM UID network blocks (Data Saver, Sleeping Apps, MIUI PowerKeeper) and silent cellular NAT/carrier changes during sleep trigger immediate underlying network rebinding and socket recovery upon unblocking or wake.
+  - Extended `LibboxVpnService` power recovery receiver to monitor `ACTION_USER_PRESENT` (unlock), `PowerManager.ACTION_DEVICE_LIGHT_IDLE_MODE_CHANGED` (API 33+ Light Doze), and `ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED`, executing `server.wakeNow()` and `server.resetNetwork()` cleanly with cooldown/unlock timing for Redmi Note 11 Pro / HyperOS / OneUI locks without holding background WakeLocks.
+  - Triggered `LibboxVpnService.notifyUiResumed()` on `MainActivity.onResume()` and added zero-permission `getPowerAndBackgroundStatus` (`ActivityManager.isBackgroundRestricted`, `ConnectivityManager.restrictBackgroundStatus`, `PowerManager.isIgnoringBatteryOptimizations`) plus direct App Info & Data Saver shortcuts in Settings.
+- **Settings -> About Us (`درباره ما`), In-App Update Check & Reset Settings (`بازنشانی تنظیمات`):**
+  - Added dedicated `AboutAppPage` accessible from Settings showing App Version, Core Engine (`sing-box v1.14.4`), Terms of Service, Privacy Policy, Third-Party Licenses (with full `showLicensePage`), GitHub Source Code link, and Telegram Channel slot (`AppVersion.telegramChannelUrl`).
+  - Added HTTPS GitHub Releases update checker (`AppUpdateService` + interactive update dialog) and safe `https://`-only external browser launcher (`AppLinkService` / `MainActivity`).
+  - Added confirmation-guarded **Reset Settings** (`بازنشانی تنظیمات`) at the bottom of Settings to restore routing, DNS, Smart Mode, theme, and language preferences cleanly while preserving saved profiles and subscriptions.
+
 ## [1.10.2] - 2026-11-13
 
 - **Android Quick Settings Tile (`SpeedllTileService`):**

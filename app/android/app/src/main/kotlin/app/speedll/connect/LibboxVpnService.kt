@@ -1,5 +1,6 @@
 package app.speedll.connect
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.net.Network
 import android.net.TrafficStats
 import android.net.VpnService
@@ -45,6 +47,10 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
 
         private const val NETWORK_RESET_DEBOUNCE_MS = 300L
         private const val TRANSITION_WAKE_LOCK_MS = 4000L
+        private const val WAKE_RESET_COOLDOWN_MS = 3500L
+        private const val SCREEN_OFF_WIFI_RESET_THRESHOLD_MS = 15_000L
+        private const val SCREEN_OFF_CELLULAR_RESET_THRESHOLD_MS = 6_000L
+        private const val POST_UNLOCK_SETTLE_DELAY_MS = 350L
         private const val STICKY_PREFS_NAME = "SpeedllStickyTunnelState"
         private const val KEY_STICKY_CONFIG = "sticky_config_json"
         private const val KEY_STICKY_KILL_SWITCH = "sticky_kill_switch"
@@ -99,6 +105,12 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
             if (!isRunning) return false
             instance.scheduleNetworkReset(immediate = true)
             return true
+        }
+
+        fun notifyUiResumed() {
+            val instance = activeInstance ?: return
+            if (!isRunning || instance.stopping) return
+            instance.handleWakeOrResume(reason = "ui_resume", fromUnlockOrResume = true)
         }
 
         fun saveQuickTileConfig(
@@ -177,6 +189,15 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
     @Volatile
     private var pendingWakeNetworkReset = false
 
+    @Volatile
+    private var lastScreenOffElapsedMs = 0L
+
+    @Volatile
+    private var lastNetworkResetElapsedMs = 0L
+
+    @Volatile
+    private var needsPostUnlockRecovery = false
+
     private var powerReceiverRegistered = false
 
     private val networkResetRunnable = Runnable {
@@ -185,32 +206,35 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
         }
     }
 
+    private val postUnlockRecoveryRunnable = Runnable {
+        handleWakeOrResume(
+            reason = "user_present",
+            fromUnlockOrResume = true,
+            bypassCooldown = true,
+        )
+    }
+
     private val powerStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (!isRunning || stopping) return
-            when (intent?.action) {
-                Intent.ACTION_SCREEN_ON -> {
-                    val shouldReset = pendingWakeNetworkReset
-                    pendingWakeNetworkReset = false
-                    execute {
-                        val server = commandServer ?: return@execute
-                        acquireTransitionWakeLock(2500L)
-                        try {
-                            syncWifiLock()
-                            server.recordScreenState(true)
-                            server.wake()
-                            if (shouldReset) {
-                                performNetworkResetOnWorker()
-                            }
-                        } catch (e: Exception) {
-                            Log.w(TAG, "Error handling SCREEN_ON: ${e.javaClass.simpleName}")
-                        } finally {
-                            releaseTransitionWakeLock()
-                        }
-                    }
+            val action = intent?.action ?: return
+            when {
+                action == Intent.ACTION_SCREEN_ON -> {
+                    handleWakeOrResume(reason = "screen_on")
                 }
 
-                Intent.ACTION_SCREEN_OFF -> {
+                action == Intent.ACTION_USER_PRESENT -> {
+                    mainHandler.removeCallbacks(postUnlockRecoveryRunnable)
+                    mainHandler.postDelayed(
+                        postUnlockRecoveryRunnable,
+                        POST_UNLOCK_SETTLE_DELAY_MS,
+                    )
+                }
+
+                action == Intent.ACTION_SCREEN_OFF -> {
+                    mainHandler.removeCallbacks(postUnlockRecoveryRunnable)
+                    lastScreenOffElapsedMs = SystemClock.elapsedRealtime()
+                    needsPostUnlockRecovery = false
                     // Record screen state without calling pause(), so background traffic,
                     // downloads, and messaging keep working while the screen is locked.
                     execute {
@@ -222,7 +246,7 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
                     }
                 }
 
-                PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
+                action == PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED -> {
                     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                     val isDeviceIdle = pm?.isDeviceIdleMode == true
                     if (isDeviceIdle) {
@@ -238,21 +262,126 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
                         }
                     } else {
                         pendingWakeNetworkReset = false
-                        execute {
-                            val server = commandServer ?: return@execute
-                            acquireTransitionWakeLock(3000L)
-                            try {
-                                syncWifiLock()
-                                server.wakeNow()
-                                performNetworkResetOnWorker()
-                            } catch (e: Exception) {
-                                Log.w(TAG, "Error handling Doze wake: ${e.javaClass.simpleName}")
-                            } finally {
-                                releaseTransitionWakeLock()
-                            }
+                        handleWakeOrResume(
+                            reason = "doze_exit",
+                            forceReset = true,
+                            bypassCooldown = true,
+                        )
+                    }
+                }
+
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                    action == PowerManager.ACTION_DEVICE_LIGHT_IDLE_MODE_CHANGED -> {
+                    val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    if (pm?.isDeviceLightIdleMode == true) {
+                        pendingWakeNetworkReset = true
+                    } else if (pendingWakeNetworkReset) {
+                        pendingWakeNetworkReset = false
+                        handleWakeOrResume(
+                            reason = "light_doze_exit",
+                            forceReset = true,
+                            bypassCooldown = true,
+                        )
+                    }
+                }
+
+                action == ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        val cm = getSystemService(Context.CONNECTIVITY_SERVICE)
+                            as? ConnectivityManager
+                        val status = cm?.restrictBackgroundStatus
+                        if (status == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED) {
+                            pendingWakeNetworkReset = true
+                        } else {
+                            handleWakeOrResume(
+                                reason = "restrict_bg_changed",
+                                forceReset = true,
+                                bypassCooldown = true,
+                            )
                         }
                     }
                 }
+            }
+        }
+    }
+
+    internal fun onNetworkUnblocked(network: Network?) {
+        if (!isRunning || stopping) return
+        if (network != null && tunInterface != null) {
+            try {
+                setUnderlyingNetworks(arrayOf(network))
+            } catch (_: Exception) {
+            }
+        }
+        pendingWakeNetworkReset = false
+        handleWakeOrResume(
+            reason = "network_unblocked",
+            forceReset = true,
+            bypassCooldown = true,
+        )
+    }
+
+    private fun handleWakeOrResume(
+        reason: String,
+        forceReset: Boolean = false,
+        fromUnlockOrResume: Boolean = false,
+        bypassCooldown: Boolean = false,
+    ) {
+        if (!isRunning || stopping) return
+        val nowMs = SystemClock.elapsedRealtime()
+        val offDurationMs =
+            if (lastScreenOffElapsedMs > 0L) (nowMs - lastScreenOffElapsedMs).coerceAtLeast(0L) else 0L
+        val thresholdMs =
+            if (DefaultNetworkMonitor.isWifiActive) {
+                SCREEN_OFF_WIFI_RESET_THRESHOLD_MS
+            } else {
+                SCREEN_OFF_CELLULAR_RESET_THRESHOLD_MS
+            }
+        val resetDueToState =
+            forceReset ||
+                pendingWakeNetworkReset ||
+                DefaultNetworkMonitor.isNetworkBlocked ||
+                needsPostUnlockRecovery ||
+                (lastScreenOffElapsedMs > 0L && offDurationMs >= thresholdMs)
+
+        if (resetDueToState) {
+            pendingWakeNetworkReset = false
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            val keyguardLocked = km?.isKeyguardLocked == true
+            if (reason == "screen_on" && keyguardLocked) {
+                // Keep post-unlock recovery armed for OEM firewalls (MIUI/OneUI) that
+                // defer UID unblocking until device unlock completes.
+                needsPostUnlockRecovery = true
+            } else {
+                needsPostUnlockRecovery = false
+                lastScreenOffElapsedMs = 0L
+            }
+        } else if (fromUnlockOrResume && offDurationMs < thresholdMs) {
+            // Do not wipe a fresh lock-screen timestamp until either unlock/resume
+            // exceeds the sleep threshold or we observe healthy active traffic.
+            if (!DefaultNetworkMonitor.isNetworkBlocked && !needsPostUnlockRecovery) {
+                lastScreenOffElapsedMs = 0L
+            }
+        }
+
+        execute {
+            val server = commandServer ?: return@execute
+            acquireTransitionWakeLock(3000L)
+            try {
+                val monitorChanged = DefaultNetworkMonitor.recheckOnWake()
+                syncWifiLock()
+                server.recordScreenState(true)
+                server.wakeNow()
+                val elapsedSinceReset = SystemClock.elapsedRealtime() - lastNetworkResetElapsedMs
+                val allowResetByCooldown =
+                    bypassCooldown || monitorChanged || elapsedSinceReset >= WAKE_RESET_COOLDOWN_MS
+                if ((resetDueToState || monitorChanged) && allowResetByCooldown) {
+                    performNetworkResetOnWorker()
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Error handling $reason wake recovery: ${e.javaClass.simpleName}")
+            } finally {
+                releaseTransitionWakeLock()
             }
         }
     }
@@ -385,6 +514,7 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
         try {
             platformInterface.clearDNSCache()
             server.resetNetwork()
+            lastNetworkResetElapsedMs = SystemClock.elapsedRealtime()
             Log.i(TAG, "Reset libbox network sockets and DNS cache after network change")
         } catch (e: Exception) {
             Log.w(TAG, "Could not reset libbox network: ${e.javaClass.simpleName}")
@@ -520,7 +650,11 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
 
     private fun cleanupResourcesLocked() {
         mainHandler.removeCallbacks(networkResetRunnable)
+        mainHandler.removeCallbacks(postUnlockRecoveryRunnable)
         pendingWakeNetworkReset = false
+        needsPostUnlockRecovery = false
+        lastScreenOffElapsedMs = 0L
+        lastNetworkResetElapsedMs = 0L
         unregisterPowerReceiver()
         releaseKeepAliveLocks()
 
@@ -637,7 +771,12 @@ class LibboxVpnService : VpnService(), CommandServerHandler {
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
             addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                addAction(PowerManager.ACTION_DEVICE_LIGHT_IDLE_MODE_CHANGED)
+            }
+            addAction(ConnectivityManager.ACTION_RESTRICT_BACKGROUND_CHANGED)
         }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -38,6 +38,10 @@ object DefaultNetworkMonitor {
     var isWifiActive: Boolean = false
         private set
 
+    @Volatile
+    var isNetworkBlocked: Boolean = false
+        private set
+
     private var listener: InterfaceUpdateListener? = null
     private var service: LibboxVpnService? = null
     private var connectivityManager: ConnectivityManager? = null
@@ -49,6 +53,7 @@ object DefaultNetworkMonitor {
     private var lastValidated = false
     private var lastMetered = false
     private var hadTransientLoss = false
+    private var hadBlockedNetwork = false
     private var pendingLostRunnable: Runnable? = null
 
     private val request = NetworkRequest.Builder()
@@ -128,6 +133,44 @@ object DefaultNetworkMonitor {
                 }
             }
         }
+
+        override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
+            val capabilities = connectivityManager?.getNetworkCapabilities(network)
+            if (capabilities != null && !isPhysicalInternetCapabilities(capabilities)) {
+                return
+            }
+            var notifyUnblocked = false
+            var targetNetwork: Network? = null
+            synchronized(lock) {
+                if (usesSingleBestCallback &&
+                    availableNetworks.isNotEmpty() &&
+                    !availableNetworks.containsKey(network) &&
+                    network != defaultNetwork
+                ) {
+                    return
+                }
+                if (capabilities != null) {
+                    availableNetworks[network] = capabilities
+                }
+                if (blocked) {
+                    isNetworkBlocked = true
+                    hadBlockedNetwork = true
+                    Log.i(TAG, "Physical network blocked for app UID")
+                } else {
+                    val wasBlocked = isNetworkBlocked || hadBlockedNetwork
+                    isNetworkBlocked = false
+                    hadBlockedNetwork = false
+                    if (wasBlocked || network == defaultNetwork) {
+                        evaluateNetworksLocked()
+                        targetNetwork = defaultNetwork
+                        notifyUnblocked = wasBlocked
+                    }
+                }
+            }
+            if (notifyUnblocked) {
+                service?.onNetworkUnblocked(targetNetwork)
+            }
+        }
     }
 
     fun start(context: Context, vpnService: LibboxVpnService) {
@@ -138,6 +181,8 @@ object DefaultNetworkMonitor {
             lastValidated = false
             lastMetered = false
             hadTransientLoss = false
+            isNetworkBlocked = false
+            hadBlockedNetwork = false
             defaultNetwork = null
             isWifiActive = false
 
@@ -161,6 +206,8 @@ object DefaultNetworkMonitor {
             lastValidated = false
             lastMetered = false
             hadTransientLoss = false
+            isNetworkBlocked = false
+            hadBlockedNetwork = false
             listener = null
             service = null
             connectivityManager = null
@@ -192,6 +239,89 @@ object DefaultNetworkMonitor {
 
     fun require(): Network {
         return defaultNetwork ?: error("missing default network")
+    }
+
+    /**
+     * Re-evaluates active physical networks after screen wake, unlock, or resume.
+     * Returns true when the physical interface, IP/DNS fingerprint, or block state changed.
+     */
+    fun recheckOnWake(): Boolean {
+        val manager = connectivityManager ?: return false
+        var changed = false
+        var targetNetwork: Network? = null
+        synchronized(lock) {
+            val prevDefault = defaultNetwork
+            val prevWifi = isWifiActive
+            val prevFingerprint = lastLinkFingerprint
+            val prevValidated = lastValidated
+            val wasBlocked = isNetworkBlocked || hadBlockedNetwork
+
+            val refreshed = LinkedHashMap<Network, NetworkCapabilities>()
+            val activeNetwork = manager.activeNetwork
+            val activeCaps = activeNetwork?.let { manager.getNetworkCapabilities(it) }
+            if (activeNetwork != null && activeCaps != null && isPhysicalInternetCapabilities(activeCaps)) {
+                refreshed[activeNetwork] = activeCaps
+            }
+            for (net in manager.allNetworks) {
+                val caps = manager.getNetworkCapabilities(net) ?: continue
+                if (isPhysicalInternetCapabilities(caps)) {
+                    refreshed[net] = caps
+                }
+            }
+
+            if (refreshed.isNotEmpty()) {
+                availableNetworks.clear()
+                availableNetworks.putAll(refreshed)
+                cancelPendingLostLocked()
+
+                val next = selectBestNetworkLocked()
+                if (next != null) {
+                    val nextCaps = availableNetworks[next]
+                    if (usesSingleBestCallback && nextCaps != null) {
+                        availableNetworks.clear()
+                        availableNetworks[next] = nextCaps
+                    }
+                    val linkProperties = manager.getLinkProperties(next)
+                    val fingerprint = buildFingerprint(linkProperties)
+                    val validated = nextCaps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+                    val metered = nextCaps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == false
+                    val nextWifi = nextCaps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
+
+                    val networkSwitched = prevDefault != next
+                    val linkChanged =
+                        prevFingerprint != null && fingerprint != null && fingerprint != prevFingerprint
+                    val validationRecovered = !prevValidated && validated
+
+                    defaultNetwork = next
+                    isWifiActive = nextWifi
+                    if (fingerprint != null) {
+                        lastLinkFingerprint = fingerprint
+                    }
+                    lastValidated = validated
+                    lastMetered = metered
+                    hadTransientLoss = false
+                    if (wasBlocked && validated) {
+                        isNetworkBlocked = false
+                        hadBlockedNetwork = false
+                    }
+
+                    changed = networkSwitched ||
+                        linkChanged ||
+                        validationRecovered ||
+                        prevWifi != nextWifi ||
+                        wasBlocked
+                    targetNetwork = next
+
+                    if (changed) {
+                        dispatchDefaultInterfaceLocked(linkProperties)
+                    }
+                }
+            }
+        }
+        if (targetNetwork != null && changed) {
+            service?.onPhysicalNetworkUpdated(targetNetwork, resetRequired = false)
+        }
+        return changed
     }
 
     private fun seedInitialNetworksLocked() {

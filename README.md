@@ -18,7 +18,7 @@
 
 **Speedll Connect** is a multi-platform VPN client written in Dart/Flutter and native Kotlin/Go bindings, built around `sing-box` (`libbox v1.14.4`) for Android and a companion Go TUN/proxy host for Windows. It features a clean Persian/English bilingual interface, multiple dark/light themes, real-time TCP ping & Smart Mode failover, region-aware split tunneling, Hiddify/panel subscription parsing, and opt-in IPv6 support.
 
-* **Current App Version:** `1.9.0 (Build 15)`
+* **Current App Version:** `1.11.0 (Build 19)`
 * **Core Engine:** `sing-box` (`libbox v1.14.4`)
 * **UI & App Framework:** Flutter (`Dart SDK >=3.5.0 <4.0.0`, Riverpod)
 * **Primary Working Platforms:** Android (native `LibboxVpnService` + `VpnService` TUN) & Windows (companion host in `platform/windows/host`)
@@ -36,8 +36,8 @@
 * **Opt-In IPv6 Support (Off by Default):**
   * Toggleable in **Settings → IPv6 Support**. When disabled, enforces `ipv4_only` DNS strategy and strict IPv4 latency probing; when enabled, switches core DNS strategy to `prefer_ipv6`, prioritizes AAAA resolution with automatic IPv4 fallback, and displays IPv6 server addresses properly in LTR.
 * **UX, Diagnostics & Smart Connection:**
-  * Bilingual (Persian / English) interface with first-launch Language & Theme onboarding and 6 theme presets.
-  * Real TCP ping probing, one-tap Smart Mode server selection with automatic health-check failover, and redacted diagnostic error reporting (secrets, passwords, UUIDs, and tokens scrubbed).
+  * Bilingual (Persian / English) interface with first-launch Language & Theme onboarding, 6 theme presets, Android Quick Settings Tile, dedicated **About Us** screen (Legal, Third-Party Licenses, GitHub Releases update checker), and one-tap **Reset Settings**.
+  * Real TCP ping probing, one-tap Smart Mode server selection with automatic health-check failover, live throughput & session statistics, sleep/unlock socket recovery (`onBlockedStatusChanged`, Light Doze & OEM background-restriction telemetry), and redacted diagnostic error reporting.
 
 ### Repository Structure
 
@@ -108,7 +108,7 @@ A final open-source or commercial license for **Speedll Connect** has not yet be
 
 **Speedll Connect** یک کلاینت VPN چندسکویی مدرن و متن‌محور بر پایه **Flutter** و هسته بومی **`sing-box` (`libbox v1.14.4`)** است (به همراه میزبان Go اختصاصی برای ویندوز). این پروژه شامل رابط کاربری دوزبانه (فارسی/انگلیسی)، تم‌های متنوع روشن و تاریک، سنجش پینگ واقعی و انتخاب هوشمند سرور، مسیریابی منطقه‌ای، پشتیبانی کامل از اشتراک‌های Hiddify/پنل‌ها و پشتیبانی اختیاری از **IPv6** است.
 
-* **نسخه فعلی اپلیکیشن:** `1.9.0 (Build 15)`
+* **نسخه فعلی اپلیکیشن:** `1.11.0 (Build 19)`
 * **هسته اصلی اندروید:** `sing-box` (`libbox v1.14.4`)
 * **رابط کاربری:** Flutter (`Dart SDK >=3.5.0 <4.0.0` و Riverpod)
 * **پلتفرم‌های فعال فعلی:** Android (`LibboxVpnService` + TUN بومی) و Windows (`platform/windows/host`)
@@ -126,7 +126,8 @@ A final open-source or commercial license for **Speedll Connect** has not yet be
 * **پشتیبانی اختیاری از IPv6 (پیش‌فرض خاموش):**
   * قابل فعال‌سازی از **تنظیمات ← پشتیبانی از IPv6**. در حالت خاموش، استراتژی DNS روی `ipv4_only` می‌ماند و جستجوی پینگ روی IPv4 قفل می‌شود؛ با روشن شدن آن، اولویت `prefer_ipv6` در هسته، DNS و پینگ فعال شده و آدرس IPv6 سرور با چیدمان صحیح LTR در صفحه خانه و لیست سرورها نمایش داده می‌شود.
 * **تجربه کاربری و عیب‌یابی:**
-  * انتخاب زبان و تم در اولین اجرا با ۶ تم آماده روشن/تاریک، حالت هوشمند (Smart Mode) با جابه‌جایی خودکار هنگام افت سلامت سرور، و کدهای خطای تشخیصی بدون افشای UUID/رمز/توکن.
+  * انتخاب زبان و تم در اولین اجرا با ۶ تم آماده روشن/تاریک، کاشی سریع نوار وضعیت اندروید (Quick Settings Tile)، صفحه اختصاصی **درباره ما** (شرایط استفاده، حریم خصوصی، مجوزهای شخص ثالث، بررسی به‌روزرسانی گیت‌هاب) و دکمه **بازنشانی تنظیمات**.
+  * سنجش پینگ واقعی، حالت هوشمند (Smart Mode)، نمودار زنده ترافیک، بازیابی خودکار سوکت پس از خواب صفحه و محدودیت پس‌زمینه (`onBlockedStatusChanged` و بازگشایی قفل)، و گزارش خطای تشخیصی بدون افشای UUID/رمز/توکن.
 
 ### ساختار مخزن
 
