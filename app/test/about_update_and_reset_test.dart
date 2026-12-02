@@ -247,7 +247,7 @@ void main() {
       httpGet: (_) async => (
         statusCode: 200,
         body: jsonEncode(<String, dynamic>{
-          'tag_name': 'v1.13.0',
+          'tag_name': 'v1.14.0',
           'html_url': AppVersion.releasesUrl,
           'draft': false,
           'prerelease': false,
@@ -318,7 +318,7 @@ void main() {
     await tester.scrollUntilVisible(updateTile, -200);
     await tester.tap(updateTile);
     await tester.pumpAndSettle();
-    expect(find.text('نسخه جدید v1.13.0 منتشر شد'), findsOneWidget);
+    expect(find.text('نسخه جدید v1.14.0 منتشر شد'), findsOneWidget);
     await tester.tap(find.text('بستن'));
     await tester.pumpAndSettle();
 

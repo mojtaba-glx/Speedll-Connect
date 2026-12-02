@@ -51,8 +51,19 @@ class SubscriptionUserInfo {
     final expiry = expiresAt;
     if (expiry == null) return null;
     final diff = expiry.difference(now ?? DateTime.now());
-    if (diff.inHours <= 0) return 0;
-    return (diff.inHours / 24).ceil();
+    if (diff.inSeconds <= 0) return 0;
+    return (diff.inHours / 24).ceil().clamp(1, 999999);
+  }
+
+  bool get isExhausted {
+    final total = totalBytes;
+    final used = usedBytes;
+    return total != null && total > 0 && used != null && used >= total;
+  }
+
+  bool isExpired([DateTime? now]) {
+    final days = remainingDays(now);
+    return (days != null && days <= 0) || isExhausted;
   }
 
   bool get hasAnyValue =>
@@ -924,6 +935,7 @@ class SubscriptionUpdateResult {
     this.warnings = const <String>[],
     this.errorMessage,
     this.isOfflineError = false,
+    this.isStatusOnly = false,
     this.userInfo,
     this.subscriberName,
   });
@@ -933,6 +945,7 @@ class SubscriptionUpdateResult {
   final List<String> warnings;
   final String? errorMessage;
   final bool isOfflineError;
+  final bool isStatusOnly;
   final SubscriptionUserInfo? userInfo;
   final String? subscriberName;
 }
@@ -1194,6 +1207,33 @@ class SubscriptionUpdater {
       );
 
       if (validProfiles.isEmpty) {
+        final validStatusProfiles = <ServerProfile>[];
+        for (final node in infoNodes) {
+          final validation = _validator.validate(node);
+          if (validation.isValid) {
+            validStatusProfiles.add(
+              node.copyWith(
+                extraParams: <String, dynamic>{
+                  ...node.extraParams,
+                  'isInfoNode': true,
+                  'isStatusOnlyNode': true,
+                },
+              ),
+            );
+          }
+        }
+        if (validStatusProfiles.isNotEmpty) {
+          return SubscriptionUpdateResult(
+            isSuccess: true,
+            isStatusOnly: true,
+            profiles: validStatusProfiles,
+            warnings: warnings,
+            userInfo:
+                subscriptionUserInfo.hasAnyValue ? subscriptionUserInfo : null,
+            subscriberName: subscriberName,
+          );
+        }
+
         return SubscriptionUpdateResult(
           isSuccess: false,
           errorMessage: infoNodes.isNotEmpty

@@ -114,13 +114,17 @@ class ProfilesNotifier extends StateNotifier<List<ServerProfile>> {
 
   final SecureProfileStorage storage;
 
+  static bool _shouldKeepProfile(ServerProfile profile) =>
+      PingService.isConnectableServer(profile) ||
+      profile.extraParams['isStatusOnlyNode'] == true;
+
   Future<void> _loadInitial() async {
     final allSavedProfiles = await storage.loadProfiles();
     final savedProfiles =
-        allSavedProfiles.where(PingService.isConnectableServer).toList();
+        allSavedProfiles.where(_shouldKeepProfile).toList();
     if (allSavedProfiles.length != savedProfiles.length) {
       for (final removed in allSavedProfiles.where(
-        (profile) => !PingService.isConnectableServer(profile),
+        (profile) => !_shouldKeepProfile(profile),
       )) {
         await storage.deleteProfileSecret(removed.id);
       }
@@ -138,10 +142,10 @@ class ProfilesNotifier extends StateNotifier<List<ServerProfile>> {
   Future<void> addProfiles(List<ServerProfile> newProfiles) async {
     final byId = <String, ServerProfile>{
       for (final existing in state)
-        if (PingService.isConnectableServer(existing)) existing.id: existing,
+        if (_shouldKeepProfile(existing)) existing.id: existing,
     };
     for (final profile in newProfiles) {
-      if (PingService.isConnectableServer(profile)) {
+      if (_shouldKeepProfile(profile)) {
         byId[profile.id] = profile;
       }
     }
@@ -160,13 +164,13 @@ class ProfilesNotifier extends StateNotifier<List<ServerProfile>> {
         .where(
           (p) =>
               p.extraParams['subscriptionId'] != subscriptionId &&
-              PingService.isConnectableServer(p),
+              _shouldKeepProfile(p),
         )
         .toList();
     final merged = <String, ServerProfile>{
       for (final profile in preserved) profile.id: profile,
       for (final profile in newProfiles)
-        if (PingService.isConnectableServer(profile)) profile.id: profile,
+        if (_shouldKeepProfile(profile)) profile.id: profile,
     };
     final removed = state.where(
       (p) =>
@@ -572,12 +576,26 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
             await subscriptionsNotifier.addOrUpdateSubscription(
               _buildUpdatedSubscription(source, result),
             );
+            final currentActive = state.activeProfile;
+            if (result.isStatusOnly &&
+                currentActive != null &&
+                currentActive.extraParams['subscriptionId']?.toString() ==
+                    source.id) {
+              if (state.isConnected || state.isConnecting) {
+                await engine.disconnect();
+              }
+              await selectProfile(
+                annotated.first,
+                keepSmartMode: state.isSmartMode,
+              );
+            }
           } else {
             await profilesNotifier.addProfiles(result.profiles);
           }
           state = state.copyWith(
-            lastSubscriptionStatus:
-                'اشتراک در پس‌زمینه به‌روزرسانی شد (${result.profiles.length} سرور).',
+            lastSubscriptionStatus: result.isStatusOnly
+                ? 'اشتراک در پس‌زمینه بررسی شد: اشتراک منقضی یا بدون سرور فعال است.'
+                : 'اشتراک در پس‌زمینه به‌روزرسانی شد (${result.profiles.length} سرور).',
           );
         } else if (result.isOfflineError) {
           state = state.copyWith(
@@ -624,7 +642,9 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
 
     return source.copyWith(
       lastUpdatedAt: DateTime.now().toUtc(),
-      lastStatusMessage: 'به‌روزرسانی موفق (${result.profiles.length} سرور)',
+      lastStatusMessage: result.isStatusOnly
+          ? result.profiles.first.displayName
+          : 'به‌روزرسانی موفق (${result.profiles.length} سرور)',
       userInfo: result.userInfo,
       subscriberName: effectiveSub,
       name: resolvedName,
@@ -830,6 +850,8 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
 
     SubscriptionUpdateResult? lastResult;
     var totalUpdated = 0;
+    var realServerCount = 0;
+    var statusOnlyCount = 0;
 
     try {
       for (final sub in subs) {
@@ -837,6 +859,12 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
         lastResult = res;
         if (res.isSuccess && res.profiles.isNotEmpty) {
           totalUpdated += res.profiles.length;
+          if (res.isStatusOnly) {
+            statusOnlyCount++;
+          } else {
+            realServerCount +=
+                res.profiles.where(PingService.isConnectableServer).length;
+          }
           final annotated = _annotateProfiles(res.profiles, sub.id);
           await profilesNotifier.replaceSubscriptionProfiles(
             sub.id,
@@ -845,11 +873,24 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
           await subscriptionsNotifier.addOrUpdateSubscription(
             _buildUpdatedSubscription(sub, res),
           );
-          if (state.activeProfile == null ||
-              !PingService.isConnectableServer(state.activeProfile!)) {
-            final firstConnectable = res.profiles.firstWhere(
+          final currentActive = state.activeProfile;
+          final activeBelongsToSub =
+              currentActive?.extraParams['subscriptionId']?.toString() ==
+                  sub.id;
+          if (res.isStatusOnly && activeBelongsToSub) {
+            if (state.isConnected || state.isConnecting) {
+              await engine.disconnect();
+            }
+            await selectProfile(
+              annotated.first,
+              keepSmartMode: state.isSmartMode,
+            );
+          } else if (currentActive == null ||
+              (!PingService.isConnectableServer(currentActive) &&
+                  !res.isStatusOnly)) {
+            final firstConnectable = annotated.firstWhere(
               PingService.isConnectableServer,
-              orElse: () => res.profiles.first,
+              orElse: () => annotated.first,
             );
             await selectProfile(
               firstConnectable,
@@ -882,16 +923,22 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
           );
         }
 
-        final msg = 'تعداد $totalUpdated سرور از لینک اشتراک به‌روزرسانی شد.';
+        final onlyStatusUpdated =
+            statusOnlyCount > 0 && realServerCount == 0;
+        final msg = onlyStatusUpdated
+            ? 'به‌روزرسانی انجام شد: اشتراک منقضی شده یا سرور فعالی ندارد.'
+            : 'تعداد $realServerCount سرور از لینک اشتراک به‌روزرسانی شد.';
         state = state.copyWith(
           isRefreshingSubscriptions: false,
           lastSubscriptionStatus: msg,
         );
-        if (!Platform.environment.containsKey('FLUTTER_TEST')) {
+        if (!Platform.environment.containsKey('FLUTTER_TEST') &&
+            realServerCount > 0) {
           unawaited(pingActiveProfile());
         }
         return SubscriptionUpdateResult(
           isSuccess: true,
+          isStatusOnly: onlyStatusUpdated,
           profiles: profiles,
         );
       } else {
@@ -1433,7 +1480,16 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
       } else if (profile != null &&
           !PingService.isConnectableServer(profile) &&
           profiles.isNotEmpty) {
-        final best = pingService.pickBestProfile(profiles, state.profilePings);
+        final activeSubId = profile.extraParams['subscriptionId']?.toString();
+        final scopedProfiles = activeSubId != null
+            ? profiles
+                .where(
+                  (p) => p.extraParams['subscriptionId']?.toString() == activeSubId,
+                )
+                .toList()
+            : profiles;
+        final best =
+            pingService.pickBestProfile(scopedProfiles, state.profilePings);
         if (best != null) {
           profile = best;
           state = state.copyWith(activeProfile: best);
@@ -1445,6 +1501,18 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
         state = state.copyWith(
           phase: ConnectionPhase.disconnected,
           errorMessage: 'لطفاً ابتدا یک سرور را انتخاب یا اضافه کنید.',
+          diagnosticCode: null,
+        );
+        return;
+      }
+      if (!PingService.isConnectableServer(profile)) {
+        final isExpired =
+            SafeProxyUri.isExpiredStatusText(profile.displayName);
+        state = state.copyWith(
+          phase: ConnectionPhase.failed,
+          errorMessage: isExpired
+              ? 'اشتراک شما به پایان رسیده است. لطفاً اشتراک را تمدید و به‌روزرسانی کنید.'
+              : 'این ردیف فقط اطلاعات وضعیت اشتراک است و قابل اتصال نیست.',
           diagnosticCode: null,
         );
         return;

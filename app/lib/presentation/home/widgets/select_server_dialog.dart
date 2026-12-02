@@ -68,6 +68,7 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
     List<ServerProfile> manualProfiles,
   ) {
     if (_initialized) return;
+    if (subscriptions.isEmpty && manualProfiles.isEmpty) return;
     _initialized = true;
 
     final targetSubId = widget.initialSubscriptionId;
@@ -778,15 +779,20 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
                                         SnackBar(
                                           content: Text(
                                             res.isSuccess
-                                                ? strings
-                                                    .subscriptionsUpdatedToast
+                                                ? (res.isStatusOnly
+                                                    ? strings
+                                                        .subscriptionUpdatedExpiredToast
+                                                    : strings
+                                                        .subscriptionsUpdatedToast)
                                                 : (res.errorMessage ??
                                                     strings
                                                         .subscriptionsUpdateFailedToast),
                                           ),
-                                          backgroundColor: res.isSuccess
-                                              ? const Color(0xFF16A34A)
-                                              : const Color(0xFFEF4444),
+                                          backgroundColor: !res.isSuccess
+                                              ? const Color(0xFFEF4444)
+                                              : res.isStatusOnly
+                                                  ? const Color(0xFFD97706)
+                                                  : const Color(0xFF16A34A),
                                         ),
                                       );
                                     }
@@ -1154,6 +1160,9 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
     final isSelected = profile.id == connState.activeProfile?.id &&
         !connState.isSmartMode;
     final isCurrentActive = profile.id == connState.activeProfile?.id;
+    final isConnectable = PingService.isConnectableServer(profile);
+    final isExpiredStatus = !isConnectable &&
+        SafeProxyUri.isExpiredStatusText(profile.displayName);
     final loc = CountryFlagResolver.resolve(profile);
     final pingMs = connState.pingForProfile(profile.id);
     final pingColor = _pingBadgeColor(pingMs);
@@ -1166,9 +1175,11 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
             : palette.cardSurface.withOpacity(0.95),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isCurrentActive
-              ? palette.primaryAccent
-              : palette.borderColor.withOpacity(0.65),
+          color: isExpiredStatus
+              ? const Color(0xFFEF4444).withOpacity(0.65)
+              : isCurrentActive
+                  ? palette.primaryAccent
+                  : palette.borderColor.withOpacity(0.65),
           width: isCurrentActive ? 1.8 : 1.0,
         ),
       ),
@@ -1206,35 +1217,70 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
                     Expanded(
                       child: Text(
                         profile.displayName,
-                        maxLines: 1,
+                        maxLines: isConnectable ? 1 : 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: palette.textPrimary,
+                          color: isExpiredStatus
+                              ? const Color(0xFFEF4444)
+                              : palette.textPrimary,
                           fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                          fontSize: isConnectable ? 13 : 12,
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 2.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: pingColor.withOpacity(0.14),
-                        borderRadius: BorderRadius.circular(7),
-                        border: Border.all(color: pingColor.withOpacity(0.40)),
-                      ),
-                      child: Text(
-                        strings.pingMsValue(pingMs),
-                        style: TextStyle(
-                          color: pingColor,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 10,
+                    if (!isConnectable)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (isExpiredStatus
+                                  ? const Color(0xFFEF4444)
+                                  : const Color(0xFFF59E0B))
+                              .withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(
+                            color: (isExpiredStatus
+                                    ? const Color(0xFFEF4444)
+                                    : const Color(0xFFF59E0B))
+                                .withOpacity(0.45),
+                          ),
+                        ),
+                        child: Text(
+                          isExpiredStatus
+                              ? strings.expiredBadge
+                              : strings.statusNodeBadge,
+                          style: TextStyle(
+                            color: isExpiredStatus
+                                ? const Color(0xFFEF4444)
+                                : const Color(0xFFD97706),
+                            fontWeight: FontWeight.w800,
+                            fontSize: 10,
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pingColor.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(7),
+                          border: Border.all(color: pingColor.withOpacity(0.40)),
+                        ),
+                        child: Text(
+                          strings.pingMsValue(pingMs),
+                          style: TextStyle(
+                            color: pingColor,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 10,
+                          ),
                         ),
                       ),
-                    ),
                     const SizedBox(width: 6),
                     Icon(
                       isSelected || isCurrentActive
@@ -1297,43 +1343,45 @@ class _ProfilesBrowserPanelState extends ConsumerState<ProfilesBrowserPanel> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    _CompactIconAction(
-                      tooltip: strings.copyConfigTooltip,
-                      icon: Icons.content_copy_rounded,
-                      iconSize: 15,
-                      boxSize: 26,
-                      color: palette.textSecondary.withOpacity(0.88),
-                      onTap: () {
-                        final exported =
-                            _serializeOrToast(context, strings, profile);
-                        if (exported == null) return;
-                        _copyShareLink(
-                          context: context,
-                          text: exported,
-                          toastMessage: strings.configCopiedToast,
-                        );
-                      },
-                    ),
-                    _CompactIconAction(
-                      tooltip: strings.shareQrTooltip,
-                      icon: Icons.qr_code_2_rounded,
-                      iconSize: 16,
-                      boxSize: 26,
-                      color: palette.primaryAccent,
-                      onTap: () {
-                        final exported =
-                            _serializeOrToast(context, strings, profile);
-                        if (exported == null) return;
-                        QrShareDialog.show(
-                          context,
-                          title: strings.qrShareConfigTitle,
-                          subtitle: profile.displayName,
-                          shareText: exported,
-                          copiedToast: strings.configCopiedToast,
-                        );
-                      },
-                    ),
+                    if (isConnectable) ...[
+                      const SizedBox(width: 4),
+                      _CompactIconAction(
+                        tooltip: strings.copyConfigTooltip,
+                        icon: Icons.content_copy_rounded,
+                        iconSize: 15,
+                        boxSize: 26,
+                        color: palette.textSecondary.withOpacity(0.88),
+                        onTap: () {
+                          final exported =
+                              _serializeOrToast(context, strings, profile);
+                          if (exported == null) return;
+                          _copyShareLink(
+                            context: context,
+                            text: exported,
+                            toastMessage: strings.configCopiedToast,
+                          );
+                        },
+                      ),
+                      _CompactIconAction(
+                        tooltip: strings.shareQrTooltip,
+                        icon: Icons.qr_code_2_rounded,
+                        iconSize: 16,
+                        boxSize: 26,
+                        color: palette.primaryAccent,
+                        onTap: () {
+                          final exported =
+                              _serializeOrToast(context, strings, profile);
+                          if (exported == null) return;
+                          QrShareDialog.show(
+                            context,
+                            title: strings.qrShareConfigTitle,
+                            subtitle: profile.displayName,
+                            shareText: exported,
+                            copiedToast: strings.configCopiedToast,
+                          );
+                        },
+                      ),
+                    ],
                     _CompactIconAction(
                       tooltip: strings.confirmDelete,
                       icon: Icons.close_rounded,

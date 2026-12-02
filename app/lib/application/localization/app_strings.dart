@@ -1452,4 +1452,154 @@ class AppStrings {
         ru: 'Понятно',
         zh: '知道了',
       );
+
+  // Import Dialog & QR Scanner
+  String get importDialogSubtitle => tr(
+        fa: 'لینک اشتراک (HTTPS)، بارکد QR، فایل JSON/Clash یا لینک کانفیگ را وارد کنید:',
+        en: 'Paste a subscription link (HTTPS), QR code, JSON/Clash, or config URI:',
+        ru: 'Вставьте ссылку подписки (HTTPS), QR-код, JSON/Clash или URI конфига:',
+        zh: '请输入订阅链接 (HTTPS)、二维码、JSON/Clash 或节点配置链接：',
+      );
+  String get importNameHint => tr(
+        fa: 'نام اشتراک (اختیاری — مثلاً VIP)',
+        en: 'Subscription name (optional — e.g. VIP)',
+        ru: 'Название подписки (необязательно)',
+        zh: '订阅名称（可选，如 VIP）',
+      );
+  String get pasteFromClipboard => tr(
+        fa: 'جای‌گذاری',
+        en: 'Paste',
+        ru: 'Вставить',
+        zh: '粘贴',
+      );
+  String get scanQrShortLabel => tr(
+        fa: 'اسکن QR',
+        en: 'Scan QR',
+        ru: 'Скан QR',
+        zh: '扫码导入',
+      );
+  String get importInputHint => tr(
+        fa: 'https://.../all.txt  یا  vless://...  یا  vmess://...',
+        en: 'https://.../all.txt  or  vless://...  or  vmess://...',
+        ru: 'https://.../all.txt  или  vless://...  или  vmess://...',
+        zh: 'https://.../all.txt 或 vless://... 或 vmess://...',
+      );
+  String get addServersAction => tr(
+        fa: 'افزودن سرورها',
+        en: 'Add Servers',
+        ru: 'Добавить серверы',
+        zh: '添加节点',
+      );
+  String get importEmptyInputError => tr(
+        fa: 'لطفاً لینک کانفیگ، آدرس اشتراک یا بارکد QR را وارد کنید.',
+        en: 'Please enter a config link, subscription URL, or scan a QR code.',
+        ru: 'Введите ссылку на конфиг, URL подписки или отсканируйте QR-код.',
+        zh: '请输入配置链接、订阅地址或扫描二维码。',
+      );
+  String get importInvalidFormatError => tr(
+        fa: 'قالب لینک یا محتوا نامعتبر است.',
+        en: 'Invalid link or configuration format.',
+        ru: 'Неверный формат ссылки или конфигурации.',
+        zh: '无效的链接或配置格式。',
+      );
+  String get importFetchFailedError => tr(
+        fa: 'خطا در دریافت یا اعتبارسنجی لینک اشتراک.',
+        en: 'Failed to fetch or validate subscription URL.',
+        ru: 'Не удалось загрузить или проверить ссылку подписки.',
+        zh: '获取或验证订阅链接失败。',
+      );
+  String get importStatusOnlyInfoError => tr(
+        fa: 'این محتوا فقط شامل ردیف اطلاعات وضعیت است و کانفیگ قابل اتصال ندارد.',
+        en: 'This payload only contains a status notice with no connectable servers.',
+        ru: 'Содержит только строку статуса без доступных серверов.',
+        zh: '该内容仅包含状态提示，没有可连接的节点。',
+      );
+  String importSavedAndConnectingToast(int count) => tr(
+        fa: 'تعداد $count سرور ذخیره شد؛ اتصال به سرور جدید آغاز گردید.',
+        en: 'Saved $count server(s); connecting to the new server…',
+        ru: 'Сохранено серверов: $count. Подключение…',
+        zh: '已保存 $count 个节点，正在连接…',
+      );
+  String get importStatusOnlySavedToast => tr(
+        fa: 'اشتراک ذخیره شد، اما در حال حاضر فقط ردیف وضعیت (منقضی/نامعتبر) دارد.',
+        en: 'Subscription saved, but it currently reports an expired/status notice only.',
+        ru: 'Подписка сохранена, но сейчас содержит только статус (истекла/нет серверов).',
+        zh: '订阅已保存，但当前仅返回状态提示（已过期或无可用节点）。',
+      );
+
+  // Expired & Status Nodes
+  String get expiredBadge => tr(
+        fa: 'منقضی شده',
+        en: 'Expired',
+        ru: 'Истекла',
+        zh: '已过期',
+      );
+  String get statusNodeBadge => tr(
+        fa: 'اطلاعات اشتراک',
+        en: 'Status',
+        ru: 'Статус',
+        zh: '状态信息',
+      );
+  String get subscriptionUpdatedExpiredToast => tr(
+        fa: 'به‌روزرسانی انجام شد: اشتراک منقضی شده یا سرور فعالی ندارد.',
+        en: 'Updated: subscription has expired or has no active servers.',
+        ru: 'Обновлено: подписка истекла или не содержит активных серверов.',
+        zh: '已更新：订阅已过期或暂无可用节点。',
+      );
+  String get subscriptionExpiredConnectError => tr(
+        fa: 'اشتراک شما به پایان رسیده است. لطفاً اشتراک را تمدید و به‌روزرسانی کنید.',
+        en: 'Your subscription has expired. Please renew and refresh it.',
+        ru: 'Срок действия вашей подписки истёк. Продлите и обновите её.',
+        zh: '您的订阅已过期，请续费后刷新订阅。',
+      );
+  String get infoNodeNotConnectableError => tr(
+        fa: 'این ردیف فقط اطلاعات وضعیت اشتراک است و قابل اتصال نیست.',
+        en: 'This entry is a subscription status notice and cannot be connected.',
+        ru: 'Эта строка является уведомлением о статусе подписки и не для подключения.',
+        zh: '此条目仅为订阅状态提示，无法连接。',
+      );
+
+  // Native QR Scanner Overlay
+  String get qrScannerTitle => tr(
+        fa: 'اسکن بارکد QR کانفیگ یا اشتراک',
+        en: 'Scan Config or Subscription QR',
+        ru: 'Сканировать QR-код конфига или подписки',
+        zh: '扫描节点或订阅二维码',
+      );
+  String get qrScannerSubtitle => tr(
+        fa: 'بارکد QR را داخل کادر آبی قرار دهید',
+        en: 'Align the QR code inside the blue frame',
+        ru: 'Поместите QR-код внутрь синей рамки',
+        zh: '将二维码置于蓝色取景框内',
+      );
+  String get qrScannerCancel => tr(
+        fa: 'انصراف و بازگشت',
+        en: 'Cancel & Back',
+        ru: 'Отмена',
+        zh: '取消返回',
+      );
+  String get qrPermissionDeniedError => tr(
+        fa: 'مجوز دسترسی به دوربین برای اسکن QR داده نشد.',
+        en: 'Camera permission is required to scan QR codes.',
+        ru: 'Для сканирования QR-кода требуется разрешение камеры.',
+        zh: '需要相机权限才能扫描二维码。',
+      );
+  String get qrNoCameraError => tr(
+        fa: 'دوربین فعالی روی دستگاه یافت نشد.',
+        en: 'No active camera found on this device.',
+        ru: 'На устройстве не найдена активная камера.',
+        zh: '未检测到可用相机。',
+      );
+  String get qrOpenCameraFailedError => tr(
+        fa: 'خطا در باز کردن دوربین گوشی.',
+        en: 'Failed to open device camera.',
+        ru: 'Не удалось открыть камеру устройства.',
+        zh: '打开设备相机失败。',
+      );
+  String get qrConfigPreviewError => tr(
+        fa: 'تنظیم تصویر دوربین ناموفق بود.',
+        en: 'Failed to configure camera preview.',
+        ru: 'Не удалось настроить предпросмотр камеры.',
+        zh: '配置相机预览失败。',
+      );
 }

@@ -3,8 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:speedll_subscription/speedll_subscription.dart';
+
 import '../../../application/connection/connection_controller.dart';
+import '../../../application/localization/app_strings.dart';
+import '../../../application/localization/locale_controller.dart';
+import '../../../application/theme/theme_controller.dart';
 import '../../../domain/ping/ping_service.dart';
+import '../../../domain/scanner/qr_scanner_service.dart';
 
 class ImportSubscriptionDialog extends ConsumerStatefulWidget {
   const ImportSubscriptionDialog({super.key});
@@ -39,7 +44,7 @@ class _ImportSubscriptionDialogState
     }
   }
 
-  Future<void> _scanWithCamera() async {
+  Future<void> _scanWithCamera(AppStrings strings) async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -47,7 +52,17 @@ class _ImportSubscriptionDialogState
 
     try {
       final scanner = ref.read(qrScannerServiceProvider);
-      final scannedText = await scanner.scanQrCode();
+      final scannedText = await scanner.scanQrCode(
+        labels: QrScannerLabels(
+          title: strings.qrScannerTitle,
+          subtitle: strings.qrScannerSubtitle,
+          cancel: strings.qrScannerCancel,
+          permDenied: strings.qrPermissionDeniedError,
+          noCamera: strings.qrNoCameraError,
+          openFailed: strings.qrOpenCameraFailedError,
+          configFailed: strings.qrConfigPreviewError,
+        ),
+      );
       if (!mounted) return;
 
       if (scannedText == null || scannedText.trim().isEmpty) {
@@ -58,7 +73,7 @@ class _ImportSubscriptionDialogState
       }
 
       _textController.text = scannedText.trim();
-      await _processImport(sourceOverride: ProfileSource.qrCode);
+      await _processImport(strings, sourceOverride: ProfileSource.qrCode);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -68,13 +83,15 @@ class _ImportSubscriptionDialogState
     }
   }
 
-  Future<void> _processImport({ProfileSource? sourceOverride}) async {
+  Future<void> _processImport(
+    AppStrings strings, {
+    ProfileSource? sourceOverride,
+  }) async {
     final text = _textController.text.trim();
     if (text.isEmpty) {
       setState(() {
         _isLoading = false;
-        _errorMessage =
-            'لطفاً لینک کانفیگ، آدرس اشتراک یا بارکد QR را وارد کنید.';
+        _errorMessage = strings.importEmptyInputError;
       });
       return;
     }
@@ -91,12 +108,14 @@ class _ImportSubscriptionDialogState
     List<ServerProfile> importedProfiles = const <ServerProfile>[];
     String? failureMessage;
     String? importedSubscriptionId;
+    var isStatusOnlySubscription = false;
 
     if (isWebSubscriptionUrl) {
       final updater = ref.read(subscriptionUpdaterProvider);
       final updateResult = await updater.fetchAndValidate(text);
       if (updateResult.isSuccess && updateResult.profiles.isNotEmpty) {
         importedProfiles = updateResult.profiles;
+        isStatusOnlySubscription = updateResult.isStatusOnly;
         final uri = Uri.tryParse(text);
         final customName = _nameController.text.trim();
         String autoName = '';
@@ -161,14 +180,15 @@ class _ImportSubscriptionDialogState
                         ? SubscriptionSource.formatSubscriptionTitle(
                             cleanAutoName,
                           )
-                        : 'اشتراک $fallbackName')));
+                        : '${strings.subscriptionLabel} $fallbackName')));
         final subSource = SubscriptionSource(
           id: subId,
           name: resolvedName,
           url: text,
           lastUpdatedAt: DateTime.now().toUtc(),
-          lastStatusMessage:
-              'دریافت موفق (${updateResult.profiles.length} سرور)',
+          lastStatusMessage: isStatusOnlySubscription
+              ? updateResult.profiles.first.displayName
+              : '${updateResult.profiles.length}',
           userInfo: updateResult.userInfo,
           subscriberName: extractedSubscriber,
         );
@@ -177,8 +197,8 @@ class _ImportSubscriptionDialogState
             .read(subscriptionsListProvider.notifier)
             .addOrUpdateSubscription(subSource);
       } else {
-        failureMessage = updateResult.errorMessage ??
-            'خطا در دریافت یا اعتبارسنجی لینک اشتراک.';
+        failureMessage =
+            updateResult.errorMessage ?? strings.importFetchFailedError;
       }
     } else {
       const detector = SubscriptionDetector();
@@ -193,8 +213,8 @@ class _ImportSubscriptionDialogState
             : usableProfiles;
       } else {
         failureMessage = result.isSuccess
-            ? 'این محتوا فقط شامل ردیف اطلاعات وضعیت است و کانفیگ قابل اتصال ندارد.'
-            : result.errorMessage ?? 'قالب لینک یا محتوا نامعتبر است.';
+            ? strings.importStatusOnlyInfoError
+            : result.errorMessage ?? strings.importInvalidFormatError;
       }
     }
 
@@ -223,140 +243,318 @@ class _ImportSubscriptionDialogState
       }
 
       final connNotifier = ref.read(connectionControllerProvider.notifier);
+      final realCount =
+          importedProfiles.where(PingService.isConnectableServer).length;
 
       if (!mounted) return;
       Navigator.of(context).pop();
-      final realCount =
-          importedProfiles.where(PingService.isConnectableServer).length;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'تعداد ${realCount > 0 ? realCount : importedProfiles.length} سرور ذخیره شد؛ اتصال به سرور جدید آغاز گردید.',
+            realCount > 0
+                ? strings.importSavedAndConnectingToast(realCount)
+                : strings.importStatusOnlySavedToast,
           ),
-          backgroundColor: Colors.green.shade700,
+          backgroundColor: realCount > 0
+              ? const Color(0xFF16A34A)
+              : const Color(0xFFD97706),
         ),
       );
-      unawaited(connNotifier.activateAndConnectImportedProfiles(importedProfiles));
+      if (realCount > 0) {
+        unawaited(
+          connNotifier.activateAndConnectImportedProfiles(importedProfiles),
+        );
+      } else {
+        unawaited(connNotifier.selectProfile(importedProfiles.first));
+      }
     } else {
       setState(() {
         _isLoading = false;
-        _errorMessage = failureMessage ?? 'قالب لینک یا محتوا نامعتبر است.';
+        _errorMessage = failureMessage ?? strings.importInvalidFormatError;
       });
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text(
-        'افزودن اشتراک یا کانفیگ',
-        textAlign: TextAlign.right,
-      ),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'لینک اشتراک (HTTPS)، بارکد QR، فایل JSON/Clash یا لینک کانفیگ (VLESS، VMess، Trojan، Shadowsocks، Hysteria2، TUIC، WireGuard) را وارد کنید:',
-              style: TextStyle(fontSize: 13),
-              textAlign: TextAlign.right,
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _nameController,
-              textAlign: TextAlign.right,
-              decoration: InputDecoration(
-                hintText: 'نام اشتراک (اختیاری - مثلاً: اشتراک اول یا VIP)',
-                hintStyle: const TextStyle(fontSize: 12),
-                prefixIcon: const Icon(Icons.folder_special_outlined, size: 18),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
+    final strings = ref.watch(appStringsProvider);
+    final palette = ref.watch(themePaletteProvider);
+    final textDir = strings.language.textDirection;
+    final alignStart =
+        textDir == TextDirection.rtl ? TextAlign.right : TextAlign.left;
+
+    return Directionality(
+      textDirection: textDir,
+      child: Dialog(
+        backgroundColor: palette.dialogBackground,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: palette.borderColor.withOpacity(0.55)),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _isLoading ? null : _scanWithCamera,
-                    icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-                    label: const Text(
-                      'اسکن بارکد QR با دوربین',
-                      style: TextStyle(fontSize: 12),
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: palette.primaryAccent.withOpacity(0.16),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.add_link_rounded,
+                        color: palette.primaryAccent,
+                        size: 20,
+                      ),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        strings.addSubscriptionOrConfig,
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: palette.textPrimary,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed:
+                          _isLoading ? null : () => Navigator.of(context).pop(),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 20,
+                        color: palette.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  strings.importDialogSubtitle,
+                  textAlign: alignStart,
+                  style: TextStyle(
+                    fontSize: 11.8,
+                    height: 1.4,
+                    color: palette.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _nameController,
+                  textAlign: alignStart,
+                  style: TextStyle(fontSize: 13, color: palette.textPrimary),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: strings.importNameHint,
+                    hintStyle: TextStyle(
+                      fontSize: 11.5,
+                      color: palette.textSecondary.withOpacity(0.72),
+                    ),
+                    prefixIcon: Icon(
+                      Icons.folder_special_outlined,
+                      size: 18,
+                      color: palette.primaryAccent,
+                    ),
+                    filled: true,
+                    fillColor: palette.cardSurface.withOpacity(0.55),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: palette.borderColor.withOpacity(0.6),
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: palette.borderColor.withOpacity(0.55),
+                      ),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 10,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed:
+                            _isLoading ? null : () => _scanWithCamera(strings),
+                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),
+                        label: Text(
+                          strings.scanQrShortLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: palette.primaryAccent,
+                          side: BorderSide(
+                            color: palette.primaryAccent.withOpacity(0.55),
+                          ),
+                          minimumSize: const Size.fromHeight(40),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _isLoading ? null : _pasteFromClipboard,
+                        icon: const Icon(Icons.content_paste_rounded, size: 17),
+                        label: Text(
+                          strings.pasteFromClipboard,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: palette.textPrimary,
+                          side: BorderSide(
+                            color: palette.borderColor.withOpacity(0.75),
+                          ),
+                          minimumSize: const Size.fromHeight(40),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _textController,
+                  maxLines: 3,
+                  minLines: 3,
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: palette.textPrimary,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: strings.importInputHint,
+                    hintStyle: TextStyle(
+                      fontSize: 11.5,
+                      color: palette.textSecondary.withOpacity(0.68),
+                    ),
+                    filled: true,
+                    fillColor: palette.cardSurface.withOpacity(0.55),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: palette.borderColor.withOpacity(0.6),
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: palette.borderColor.withOpacity(0.55),
+                      ),
+                    ),
+                    contentPadding: const EdgeInsets.all(11),
+                  ),
+                ),
+                if (_errorMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFFEF4444).withOpacity(0.45),
+                      ),
+                    ),
+                    child: Text(
+                      _errorMessage!,
+                      textAlign: alignStart,
+                      style: const TextStyle(
+                        color: Color(0xFFEF4444),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton.icon(
-                  onPressed: _isLoading ? null : _pasteFromClipboard,
-                  icon: const Icon(Icons.content_paste_rounded, size: 18),
-                  label: const Text(
-                    'جای‌گذاری',
-                    style: TextStyle(fontSize: 12),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 44),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    TextButton(
+                      onPressed:
+                          _isLoading ? null : () => Navigator.of(context).pop(),
+                      child: Text(
+                        strings.cancelAction,
+                        style: TextStyle(color: palette.textSecondary),
+                      ),
                     ),
-                  ),
+                    FilledButton(
+                      onPressed:
+                          _isLoading ? null : () => _processImport(strings),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: palette.primaryAccent,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(
+                              strings.addServersAction,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                              ),
+                            ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _textController,
-              maxLines: 4,
-              textDirection: TextDirection.ltr,
-              decoration: InputDecoration(
-                hintText:
-                    'https://.../sub/.../all.txt یا vless://... یا vmess://...',
-                hintStyle: const TextStyle(fontSize: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.all(12),
-              ),
-            ),
-            if (_errorMessage != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _errorMessage!,
-                style: const TextStyle(color: Colors.red, fontSize: 12),
-                textAlign: TextAlign.right,
-              ),
-            ],
-          ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
-          child: const Text('انصراف'),
-        ),
-        FilledButton(
-          onPressed: _isLoading ? null : () => _processImport(),
-          child: _isLoading
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Text('افزودن سرورها'),
-        ),
-      ],
     );
   }
 }

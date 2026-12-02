@@ -25,11 +25,7 @@ class TrojanParser implements SubscriptionParser {
     try {
       final safeUri = SafeProxyUri.parse(trimmed);
       final uri = safeUri.uri;
-      final password = Uri.decodeComponent(uri.userInfo);
-      if (password.isEmpty) {
-        return ParseResult.failure('رمز عبور در لینک Trojan یافت نشد.');
-      }
-
+      var password = Uri.decodeComponent(uri.userInfo);
       final host = uri.host;
       if (host.isEmpty) {
         return ParseResult.failure('آدرس سرور در لینک Trojan خالی است.');
@@ -45,6 +41,12 @@ class TrojanParser implements SubscriptionParser {
         port: port,
         displayName: displayName,
       );
+      if (password.isEmpty) {
+        if (!isInfoNode) {
+          return ParseResult.failure('رمز عبور در لینک Trojan یافت نشد.');
+        }
+        password = 'status';
+      }
 
       final rawSecurity = _nonEmpty(query['security'])?.toLowerCase();
       final pbk = _nonEmpty(query['pbk']);

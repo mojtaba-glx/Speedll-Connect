@@ -162,10 +162,16 @@ class SafeProxyUri {
         lowerHost.startsWith('info.') ||
         lowerHost.startsWith('usage.') ||
         lowerHost.startsWith('traffic.') ||
+        lowerHost.startsWith('expire.') ||
+        lowerHost.startsWith('expired.') ||
         port <= 5) {
       return true;
     }
     if (uuid != null && uuid.trim() == '00000000-0000-0000-0000-000000000000') {
+      return true;
+    }
+
+    if (isExpiredStatusText(displayName)) {
       return true;
     }
 
@@ -185,5 +191,26 @@ class SafeProxyUri {
       return true;
     }
     return false;
+  }
+
+  /// Returns `true` when [text] (e.g. a Trojan status node title) clearly
+  /// communicates an expired, exhausted, or disabled subscription notice.
+  static bool isExpiredStatusText(String text) {
+    final lower = text.trim().toLowerCase();
+    if (lower.isEmpty) return false;
+    return lower.contains('به پایان رسیده') ||
+        lower.contains('به پایان رسید') ||
+        lower.contains('پایان اشتراک') ||
+        lower.contains('اتمام حجم') ||
+        lower.contains('اتمام زمان') ||
+        lower.contains('منقضی') ||
+        lower.contains('subscription expired') ||
+        lower.contains('has expired') ||
+        lower.contains('traffic exhausted') ||
+        lower.contains('quota exceeded') ||
+        lower.contains('no remaining traffic') ||
+        lower.contains('0gb/نامحدود') ||
+        lower.contains('نامحدود/0gb') ||
+        lower.contains('0/0gb');
   }
 }

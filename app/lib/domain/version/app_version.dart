@@ -2,9 +2,9 @@
 class AppVersion {
   const AppVersion._();
 
-  static const String versionName = '1.12.0';
-  static const int buildNumber = 20;
-  static const String fullVersion = '1.12.0 (Build 20)';
+  static const String versionName = '1.13.0';
+  static const int buildNumber = 21;
+  static const String fullVersion = '1.13.0 (Build 21)';
   static const String coreEngineVersion = 'sing-box v1.14.4';
   static const String packageId = 'app.speedll.connect';
   static const String sourceCodeUrl = 'https://github.com/mojtaba-glx/Speedll-Connect';

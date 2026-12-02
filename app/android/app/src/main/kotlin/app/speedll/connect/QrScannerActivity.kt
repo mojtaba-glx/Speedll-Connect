@@ -42,6 +42,13 @@ class QrScannerActivity : Activity() {
     companion object {
         const val EXTRA_QR_RESULT = "extra_qr_result"
         const val EXTRA_ERROR_MESSAGE = "extra_error_message"
+        const val EXTRA_TITLE = "extra_title"
+        const val EXTRA_SUBTITLE = "extra_subtitle"
+        const val EXTRA_CANCEL = "extra_cancel"
+        const val EXTRA_PERM_DENIED = "extra_perm_denied"
+        const val EXTRA_NO_CAMERA = "extra_no_camera"
+        const val EXTRA_OPEN_FAILED = "extra_open_failed"
+        const val EXTRA_CONFIG_FAILED = "extra_config_failed"
         private const val REQUEST_CAMERA_PERMISSION = 3001
         private const val TAG = "QrScannerActivity"
     }
@@ -53,7 +60,14 @@ class QrScannerActivity : Activity() {
     private var backgroundThread: HandlerThread? = null
     private var backgroundHandler: Handler? = null
     private val hasScannedResult = AtomicBoolean(false)
+    private val isOpeningCamera = AtomicBoolean(false)
+    private var isActivityResumed = false
     private var cameraPermissionRequested = false
+
+    private var permDeniedMsg = "مجوز دسترسی به دوربین برای اسکن QR داده نشد."
+    private var noCameraMsg = "دوربین فعالی روی دستگاه یافت نشد."
+    private var openFailedMsg = "خطا در باز کردن دوربین گوشی."
+    private var configFailedMsg = "تنظیم تصویر دوربین ناموفق بود."
 
     private val qrReader = MultiFormatReader().apply {
         val hints = EnumMap<DecodeHintType, Any>(DecodeHintType::class.java)
@@ -66,11 +80,24 @@ class QrScannerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        val titleLabel = intent.getStringExtra(EXTRA_TITLE)?.takeIf { it.isNotBlank() }
+            ?: "اسکن بارکد QR کانفیگ یا اشتراک"
+        val subtitleLabel = intent.getStringExtra(EXTRA_SUBTITLE)?.takeIf { it.isNotBlank() }
+            ?: "بارکد QR را داخل کادر آبی قرار دهید"
+        val cancelLabel = intent.getStringExtra(EXTRA_CANCEL)?.takeIf { it.isNotBlank() }
+            ?: "انصراف و بازگشت"
+        intent.getStringExtra(EXTRA_PERM_DENIED)?.takeIf { it.isNotBlank() }?.let { permDeniedMsg = it }
+        intent.getStringExtra(EXTRA_NO_CAMERA)?.takeIf { it.isNotBlank() }?.let { noCameraMsg = it }
+        intent.getStringExtra(EXTRA_OPEN_FAILED)?.takeIf { it.isNotBlank() }?.let { openFailedMsg = it }
+        intent.getStringExtra(EXTRA_CONFIG_FAILED)?.takeIf { it.isNotBlank() }?.let { configFailedMsg = it }
+
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
         }
 
-        textureView = TextureView(this)
+        textureView = TextureView(this).apply {
+            surfaceTextureListener = this@QrScannerActivity.surfaceTextureListener
+        }
         root.addView(
             textureView,
             FrameLayout.LayoutParams(
@@ -102,14 +129,14 @@ class QrScannerActivity : Activity() {
         }
 
         val titleText = TextView(this).apply {
-            text = "اسکن بارکد QR کانفیگ یا اشتراک"
+            text = titleLabel
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             gravity = Gravity.CENTER
         }
 
         val subtitleText = TextView(this).apply {
-            text = "بارکد QR را داخل کادر آبی قرار دهید"
+            text = subtitleLabel
             setTextColor(Color.parseColor("#D0D7DE"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             gravity = Gravity.CENTER
@@ -129,7 +156,7 @@ class QrScannerActivity : Activity() {
         )
 
         val cancelButton = Button(this).apply {
-            text = "انصراف و بازگشت"
+            text = cancelLabel
             setTextColor(Color.WHITE)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
@@ -157,14 +184,11 @@ class QrScannerActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        isActivityResumed = true
         startBackgroundThread()
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
             cameraPermissionRequested = false
-            if (textureView.isAvailable) {
-                openCamera()
-            } else {
-                textureView.surfaceTextureListener = surfaceTextureListener
-            }
+            openCameraIfReady()
         } else if (!cameraPermissionRequested) {
             cameraPermissionRequested = true
             requestPermissions(arrayOf(Manifest.permission.CAMERA), REQUEST_CAMERA_PERMISSION)
@@ -172,6 +196,7 @@ class QrScannerActivity : Activity() {
     }
 
     override fun onPause() {
+        isActivityResumed = false
         closeCamera()
         stopBackgroundThread()
         super.onPause()
@@ -185,14 +210,13 @@ class QrScannerActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CAMERA_PERMISSION) {
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (textureView.isAvailable) {
-                    openCamera()
-                } else {
-                    textureView.surfaceTextureListener = surfaceTextureListener
-                }
+                cameraPermissionRequested = false
+                // Wait for onResume() when the system permission dialog finishes dismissing;
+                // if already resumed on this OEM, openCameraIfReady() starts the camera immediately.
+                openCameraIfReady()
             } else {
                 val data = Intent().apply {
-                    putExtra(EXTRA_ERROR_MESSAGE, "مجوز دسترسی به دوربین برای اسکن QR داده نشد.")
+                    putExtra(EXTRA_ERROR_MESSAGE, permDeniedMsg)
                 }
                 setResult(RESULT_CANCELED, data)
                 finish()
@@ -200,9 +224,19 @@ class QrScannerActivity : Activity() {
         }
     }
 
+    private fun openCameraIfReady() {
+        if (!isActivityResumed) return
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
+        if (!textureView.isAvailable) return
+        if (cameraDevice != null) return
+        if (!isOpeningCamera.compareAndSet(false, true)) return
+        startBackgroundThread()
+        openCamera()
+    }
+
     private val surfaceTextureListener = object : TextureView.SurfaceTextureListener {
         override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-            openCamera()
+            openCameraIfReady()
         }
 
         override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
@@ -219,11 +253,13 @@ class QrScannerActivity : Activity() {
             } ?: manager.cameraIdList.firstOrNull()
 
             if (cameraId == null) {
-                finishWithError("دوربین فعالی روی دستگاه یافت نشد.")
+                isOpeningCamera.set(false)
+                finishWithError(noCameraMsg)
                 return
             }
 
             if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                isOpeningCamera.set(false)
                 return
             }
 
@@ -262,24 +298,32 @@ class QrScannerActivity : Activity() {
 
             manager.openCamera(cameraId, object : CameraDevice.StateCallback() {
                 override fun onOpened(camera: CameraDevice) {
+                    isOpeningCamera.set(false)
+                    if (!isActivityResumed) {
+                        camera.close()
+                        return
+                    }
                     cameraDevice = camera
                     startPreviewSession()
                 }
 
                 override fun onDisconnected(camera: CameraDevice) {
+                    isOpeningCamera.set(false)
                     camera.close()
                     cameraDevice = null
                 }
 
                 override fun onError(camera: CameraDevice, error: Int) {
+                    isOpeningCamera.set(false)
                     camera.close()
                     cameraDevice = null
-                    finishWithError("خطا در راه‌اندازی دوربین (کد $error).")
+                    finishWithError("$openFailedMsg ($error)")
                 }
             }, backgroundHandler)
         } catch (e: Exception) {
+            isOpeningCamera.set(false)
             Log.e(TAG, "Failed to open camera: $e")
-            finishWithError("خطا در باز کردن دوربین گوشی.")
+            finishWithError(openFailedMsg)
         }
     }
 
@@ -320,7 +364,7 @@ class QrScannerActivity : Activity() {
                     }
 
                     override fun onConfigureFailed(session: CameraCaptureSession) {
-                        finishWithError("تنظیم تصویر دوربین ناموفق بود.")
+                        finishWithError(configFailedMsg)
                     }
                 },
                 backgroundHandler
@@ -404,6 +448,7 @@ class QrScannerActivity : Activity() {
     }
 
     private fun closeCamera() {
+        isOpeningCamera.set(false)
         try {
             captureSession?.close()
             captureSession = null
@@ -417,6 +462,9 @@ class QrScannerActivity : Activity() {
     }
 
     private fun startBackgroundThread() {
+        if (backgroundThread != null && backgroundThread!!.isAlive && backgroundHandler != null) {
+            return
+        }
         backgroundThread = HandlerThread("QrScannerCameraThread").also { it.start() }
         backgroundHandler = Handler(backgroundThread!!.looper)
     }

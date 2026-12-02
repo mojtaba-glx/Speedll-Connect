@@ -57,7 +57,7 @@ class FakeQrScannerService implements QrScannerService {
   final String? scannedPayload;
 
   @override
-  Future<String?> scanQrCode() async => scannedPayload;
+  Future<String?> scanQrCode({QrScannerLabels? labels}) async => scannedPayload;
 }
 
 void main() {
@@ -160,8 +160,8 @@ void main() {
     await tester.tap(find.byTooltip('افزودن اشتراک یا کانفیگ'));
     await tester.pumpAndSettle();
 
-    expect(find.text('اسکن بارکد QR با دوربین'), findsOneWidget);
-    await tester.tap(find.text('اسکن بارکد QR با دوربین'));
+    expect(find.text('اسکن QR'), findsOneWidget);
+    await tester.tap(find.text('اسکن QR'));
     await tester.pumpAndSettle();
 
     // Verify the QR-scanned server is now selected on the home screen
@@ -288,8 +288,8 @@ void main() {
       AppVersion.fullVersion,
       equals('${AppVersion.versionName} (Build ${AppVersion.buildNumber})'),
     );
-    expect(AppVersion.versionName, equals('1.12.0'));
-    expect(AppVersion.buildNumber, equals(20));
+    expect(AppVersion.versionName, equals('1.13.0'));
+    expect(AppVersion.buildNumber, equals(21));
 
     final winAdapter = WindowsVpnEngineAdapter(useTunAdapter: true);
     final desktopConfig =
@@ -319,7 +319,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.power_settings_new_rounded));
     await tester.pumpAndSettle();
 
-    expect(find.text('اسکن بارکد QR با دوربین'), findsOneWidget);
+    expect(find.text('اسکن QR'), findsOneWidget);
   });
 
   test(

@@ -65,6 +65,7 @@ class LocaleController extends StateNotifier<LocaleState> {
 
   final SecureProfileStorage storage;
   final bool _isTest;
+  bool _hasExplicitOverride = false;
 
   static AppLanguage _detectDeviceLanguage({required bool isTest}) {
     if (isTest) {
@@ -87,7 +88,7 @@ class LocaleController extends StateNotifier<LocaleState> {
     final onboarded = await storage.loadHasCompletedLanguageOnboarding();
     final detected = _detectDeviceLanguage(isTest: _isTest);
 
-    if (!mounted) return;
+    if (!mounted || _hasExplicitOverride) return;
 
     if (savedCode != null) {
       final resolved = AppLanguage.fromCode(savedCode, fallback: detected);
@@ -108,6 +109,7 @@ class LocaleController extends StateNotifier<LocaleState> {
   }
 
   Future<void> setLanguage(AppLanguage language, {bool markOnboarded = true}) async {
+    _hasExplicitOverride = true;
     state = state.copyWith(
       language: language,
       needsOnboarding: markOnboarded ? false : state.needsOnboarding,

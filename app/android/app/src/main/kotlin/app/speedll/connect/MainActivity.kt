@@ -186,7 +186,15 @@ class MainActivity : FlutterActivity() {
                             return@setMethodCallHandler
                         }
                         pendingQrResult = result
-                        val intent = Intent(this, QrScannerActivity::class.java)
+                        val intent = Intent(this, QrScannerActivity::class.java).apply {
+                            call.argument<String>("title")?.let { putExtra(QrScannerActivity.EXTRA_TITLE, it) }
+                            call.argument<String>("subtitle")?.let { putExtra(QrScannerActivity.EXTRA_SUBTITLE, it) }
+                            call.argument<String>("cancel")?.let { putExtra(QrScannerActivity.EXTRA_CANCEL, it) }
+                            call.argument<String>("permDenied")?.let { putExtra(QrScannerActivity.EXTRA_PERM_DENIED, it) }
+                            call.argument<String>("noCamera")?.let { putExtra(QrScannerActivity.EXTRA_NO_CAMERA, it) }
+                            call.argument<String>("openFailed")?.let { putExtra(QrScannerActivity.EXTRA_OPEN_FAILED, it) }
+                            call.argument<String>("configFailed")?.let { putExtra(QrScannerActivity.EXTRA_CONFIG_FAILED, it) }
+                        }
                         startActivityForResult(intent, QR_SCAN_REQUEST_CODE)
                     }
                     else -> result.notImplemented()

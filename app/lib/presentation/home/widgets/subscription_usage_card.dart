@@ -17,6 +17,7 @@ class SubscriptionUsageCard extends StatelessWidget {
     this.onTap,
     this.onRefresh,
     this.isRefreshing = false,
+    this.forceExpired = false,
   });
 
   final SubscriptionSource source;
@@ -26,6 +27,7 @@ class SubscriptionUsageCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onRefresh;
   final bool isRefreshing;
+  final bool forceExpired;
 
   @override
   Widget build(BuildContext context) {
@@ -36,12 +38,16 @@ class SubscriptionUsageCard extends StatelessWidget {
     final fraction = info?.usedFraction;
     final days = info?.remainingDays();
     final expiry = info?.expiresAt;
-    final expired = days != null && days <= 0;
+    final expired = forceExpired ||
+        (info?.isExpired() ?? false) ||
+        (days != null && days <= 0);
     final hasVolume = total != null && total > 0;
-    final warningColor = fraction != null && fraction >= 0.85
+    final amberColor =
+        palette.isLight ? const Color(0xFFB45309) : const Color(0xFFF59E0B);
+    final warningColor = (expired || (fraction != null && fraction >= 0.85))
         ? const Color(0xFFEF4444)
         : fraction != null && fraction >= 0.65
-            ? const Color(0xFFF59E0B)
+            ? amberColor
             : palette.secondaryAccent;
 
     final displayName = source.displayUserName;
@@ -167,10 +173,10 @@ class SubscriptionUsageCard extends StatelessWidget {
                         ),
                       ),
                       child: Text(
-                        days == null
-                            ? '—'
-                            : expired
-                                ? strings.subscriptionUsageExpired
+                        expired
+                            ? strings.subscriptionUsageExpired
+                            : days == null
+                                ? '—'
                                 : '$days ${strings.subscriptionUsageDaysLeft}',
                         style: TextStyle(
                           color:

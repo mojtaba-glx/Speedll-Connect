@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:speedll_subscription/speedll_subscription.dart';
 
 import '../../application/connection/connection_controller.dart';
 import '../../application/localization/app_strings.dart';
@@ -191,6 +192,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         palette.primaryAccent.withOpacity(0.85),
     };
 
+    final activeSubProfiles = activeSubscription == null
+        ? const <ServerProfile>[]
+        : profiles
+            .where(
+              (p) =>
+                  p.extraParams['subscriptionId']?.toString() ==
+                  activeSubscription.id,
+            )
+            .toList();
+    final activeSubExpired = activeSubscription != null &&
+        ((activeSubscription.userInfo?.isExpired() ?? false) ||
+            (activeSubProfiles.isNotEmpty &&
+                !activeSubProfiles.any(PingService.isConnectableServer)));
+
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 500),
@@ -206,6 +221,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   strings: strings,
                   palette: palette,
                   compact: false,
+                  forceExpired: activeSubExpired,
                   onTap: () {
                     showDialog(
                       context: context,
@@ -223,13 +239,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         SnackBar(
                           content: Text(
                             res.isSuccess
-                                ? strings.subscriptionsUpdatedToast
+                                ? (res.isStatusOnly
+                                    ? strings.subscriptionUpdatedExpiredToast
+                                    : strings.subscriptionsUpdatedToast)
                                 : (res.errorMessage ??
                                     strings.subscriptionsUpdateFailedToast),
                           ),
-                          backgroundColor: res.isSuccess
-                              ? const Color(0xFF16A34A)
-                              : const Color(0xFFEF4444),
+                          backgroundColor: !res.isSuccess
+                              ? const Color(0xFFEF4444)
+                              : res.isStatusOnly
+                                  ? const Color(0xFFD97706)
+                                  : const Color(0xFF16A34A),
                         ),
                       );
                     }
@@ -263,25 +283,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               const SizedBox(height: 14),
 
               // 3. Compact Status Badge + Secured Timer + Live Ping below the Connect Button
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: palette.isLight
-                      ? Colors.white.withOpacity(0.90)
-                      : palette.cardSurface.withOpacity(0.76),
+              // Tapping anywhere on this card opens the Configs & Subscriptions section.
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: const Key('home_status_configs_card'),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isConnected
-                        ? palette.secondaryAccent.withOpacity(0.55)
-                        : palette.borderColor,
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+                  onTap: () {
+                    setState(() => _selectedTabIndex = 1);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: palette.isLight
+                          ? Colors.white.withOpacity(0.90)
+                          : palette.cardSurface.withOpacity(0.76),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isConnected
+                            ? palette.secondaryAccent.withOpacity(0.55)
+                            : palette.borderColor,
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -363,39 +392,41 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       color: palette.borderColor.withOpacity(0.5),
                     ),
                     const SizedBox(height: 8),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      onTap: isConnected
-                          ? () => ref
-                              .read(connectionControllerProvider.notifier)
-                              .pingActiveProfile()
-                          : null,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Expanded(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CountryFlagAvatar(
-                                  location: location,
-                                  size: 20,
-                                  isSmartMode: connectionState.isSmartMode,
-                                ),
-                                const SizedBox(width: 7),
-                                Flexible(
-                                  flex: 2,
-                                  child: Text(
-                                    location.localizedNameFor(strings.language),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: palette.textPrimary,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              CountryFlagAvatar(
+                                location: location,
+                                size: 20,
+                                isSmartMode: connectionState.isSmartMode,
+                              ),
+                              const SizedBox(width: 7),
+                              Flexible(
+                                flex: 2,
+                                child: Text(
+                                  (activeProfile != null &&
+                                          !PingService.isConnectableServer(
+                                              activeProfile))
+                                      ? activeProfile.displayName
+                                      : location
+                                          .localizedNameFor(strings.language),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: (activeProfile != null &&
+                                            !PingService.isConnectableServer(
+                                                activeProfile))
+                                        ? const Color(0xFFEF4444)
+                                        : palette.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12,
                                   ),
                                 ),
+                              ),
                                 if (isConnected &&
                                     PingService.resolveServerIpSync(
                                           activeProfile,
@@ -468,10 +499,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ],
                         ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+            ),
 
               if (connectionState.errorMessage != null) ...[
                 const SizedBox(height: 10),

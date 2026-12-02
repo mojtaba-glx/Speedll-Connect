@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:speedll_subscription/speedll_subscription.dart';
 import '../../application/localization/app_strings.dart';
-import 'server_profile.dart';
 
 class CountryLocationInfo {
   const CountryLocationInfo({
@@ -56,6 +56,8 @@ class CountryLocationInfo {
     'JP': (ru: 'Япония', zh: '日本'),
     'SE': (ru: 'Швеция', zh: '瑞典'),
     'CH': (ru: 'Швейцария', zh: '瑞士'),
+    'EXP': (ru: 'Подписка истекла', zh: '订阅已过期'),
+    'STATUS': (ru: 'Статус подписки', zh: '订阅状态'),
   };
 }
 
@@ -236,6 +238,29 @@ class CountryFlagResolver {
         nameEn: 'Global',
         primaryColor: Color(0xFF7C3AED),
         secondaryColor: Color(0xFFC084FC),
+      );
+    }
+
+    final host = (profile.serverAddress ?? '').trim();
+    final isInfo = profile.extraParams['isInfoNode'] == true ||
+        (host.isNotEmpty &&
+            SafeProxyUri.isInfoMetadataProfile(
+              host: host,
+              port: profile.serverPort ?? 443,
+              displayName: profile.displayName,
+              uuid: profile.extraParams['uuid']?.toString(),
+            ));
+    if (isInfo) {
+      final isExpired = SafeProxyUri.isExpiredStatusText(profile.displayName);
+      return CountryLocationInfo(
+        countryCode: isExpired ? 'EXP' : 'STATUS',
+        flagEmoji: isExpired ? '🚫' : '📊',
+        nameFa: isExpired ? 'اشتراک منقضی شده' : 'وضعیت اشتراک',
+        nameEn: isExpired ? 'Subscription Expired' : 'Subscription Status',
+        primaryColor:
+            isExpired ? const Color(0xFFDC2626) : const Color(0xFFF59E0B),
+        secondaryColor:
+            isExpired ? const Color(0xFFEF4444) : const Color(0xFFFBBF24),
       );
     }
 
