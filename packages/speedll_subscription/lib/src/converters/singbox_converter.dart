@@ -991,7 +991,8 @@ class SingboxConverter {
       'uuid': _nonEmptyString(extra['uuid']) ?? '',
       'password': _nonEmptyString(extra['password']) ?? '',
       if (congestionControl != null) 'congestion_control': congestionControl,
-      if (udpRelayMode != null) 'udp_relay_mode': udpRelayMode,
+      if (udpRelayMode != null && extra['udpOverStream'] != true)
+        'udp_relay_mode': udpRelayMode,
       if (extra['udpOverStream'] == true) 'udp_over_stream': true,
       if (extra['zeroRttHandshake'] == true) 'zero_rtt_handshake': true,
       'tls': <String, dynamic>{
@@ -1103,7 +1104,9 @@ class SingboxConverter {
     final ports = <String>[];
     for (final part in value.split(',')) {
       final clean = part.trim().replaceAll('-', ':');
-      if (RegExp(r'^\d+(?::\d+)?$').hasMatch(clean)) {
+      if (RegExp(r'^\d+$').hasMatch(clean)) {
+        ports.add('$clean:$clean');
+      } else if (RegExp(r'^\d+:\d+$').hasMatch(clean)) {
         ports.add(clean);
       }
     }

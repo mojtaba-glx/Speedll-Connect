@@ -836,6 +836,24 @@ class AppStrings {
         ru: 'Приоритет IPv6 для туннеля и DNS (включено по умолчанию)',
         zh: '在隧道与 DNS 中优先使用 IPv6（默认开启）',
       );
+  String get desktopTunModeTitle => tr(
+        fa: 'حالت TUN دسکتاپ',
+        en: 'Desktop TUN Mode',
+        ru: 'Режим TUN для ПК',
+        zh: '桌面 TUN 模式',
+      );
+  String get desktopTunModeSubtitle => tr(
+        fa: 'تونل کامل سیستم با wintun؛ نیازمند Administrator و اعمال در اتصال بعدی',
+        en: 'System-wide wintun tunnel; requires Administrator and applies on next connect',
+        ru: 'Системный туннель wintun; требует прав администратора и применяется при следующем подключении',
+        zh: '使用 wintun 的系统级隧道；需要管理员权限，并在下次连接时生效',
+      );
+  String get desktopTunModeReconnectHint => tr(
+        fa: 'حالت TUN ذخیره شد؛ برای اعمال، اتصال را قطع و دوباره وصل کنید.',
+        en: 'TUN mode saved. Disconnect and reconnect to apply it.',
+        ru: 'Режим TUN сохранён. Переподключитесь для применения.',
+        zh: 'TUN 模式已保存。请断开并重新连接以应用。',
+      );
   String get enableMuxTitle => tr(
         fa: 'تجمیع اتصالات (Multiplex / Mux)',
         en: 'Connection Multiplexing (Mux)',

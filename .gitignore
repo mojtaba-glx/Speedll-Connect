@@ -60,3 +60,4 @@ Speedll-Connect-Windows-*.exe
 
 # Local release test directory
 release-test/
+dist/

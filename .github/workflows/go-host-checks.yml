@@ -21,6 +21,18 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23'
+      - name: Download and verify sing-box for config checks
+        working-directory: .
+        run: |
+          curl -L --fail --silent --show-error \
+            -o /tmp/sing-box-linux-amd64.tar.gz \
+            https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-linux-amd64.tar.gz
+          echo "699a1b510aa4396b2176d32d1181920399ebf1e267835da6f3b598d0f7c24968  /tmp/sing-box-linux-amd64.tar.gz" \
+            | sha256sum -c -
+          tar -xzf /tmp/sing-box-linux-amd64.tar.gz -C /tmp
+      - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
+      - run: SINGBOX_BIN=/tmp/sing-box-1.14.4-linux-amd64/sing-box go test ./... -count=1
       - run: GOOS=windows GOARCH=amd64 go build -o /tmp/speedll_windows_host.exe .
+      - run: GOOS=windows GOARCH=arm64 go build -o /tmp/speedll_windows_host_arm64.exe .
       - run: go build -o /tmp/speedll_windows_host_linux .

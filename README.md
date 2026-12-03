@@ -16,9 +16,9 @@
 
 ### Overview
 
-**Speedll Connect** is a multi-platform VPN client written in Dart/Flutter and native Kotlin/Go bindings, built around `sing-box` (`libbox v1.14.4`) for Android and a companion Go TUN/proxy host for Windows. It features a clean Persian/English bilingual interface, multiple dark/light themes, real-time TCP ping & Smart Mode failover, region-aware split tunneling, Hiddify/panel subscription parsing, and opt-in IPv6 support.
+**Speedll Connect** is a multi-platform VPN client written in Dart/Flutter and native Kotlin/Go bindings, built around `sing-box` (`libbox v1.14.4`) for Android and a companion Go TUN/proxy host for Windows. It features a clean Persian/English/Russian/Chinese interface, multiple dark/light themes, real-time TCP ping & Smart Mode failover, region-aware split tunneling, Hiddify/panel subscription parsing, and configurable IPv6 support.
 
-* **Current App Version:** `1.11.0 (Build 19)`
+* **Current App Version:** `1.13.1 (Build 22)`
 * **Core Engine:** `sing-box` (`libbox v1.14.4`)
 * **UI & App Framework:** Flutter (`Dart SDK >=3.5.0 <4.0.0`, Riverpod)
 * **Primary Working Platforms:** Android (native `LibboxVpnService` + `VpnService` TUN) & Windows (companion host in `platform/windows/host`)
@@ -33,10 +33,13 @@
 * **Native Android TUN Core (`sing-box` / `libbox v1.14.4`):**
   * Single native TUN inbound with `gvisor` stack, dual-stack tunnel addresses (`172.19.0.1/30`, `fdfe:dcba:9876::1/126`), MTU `9000`, metered-network inheritance, and `LocalResolver` (`Inet4Address`/`Inet6Address` family filtering).
   * Region-aware routing rules (Iran/China/Russia domestic & LAN bypass, plus user-configurable custom direct domains/CIDRs), customizable Remote & Direct DNS presets/manual DNS, optional Traffic Sniffing (off by default), optional Multiplex/smux, and Kill Switch.
-* **Opt-In IPv6 Support (Off by Default):**
-  * Toggleable in **Settings → IPv6 Support**. When disabled, enforces `ipv4_only` DNS strategy and strict IPv4 latency probing; when enabled, switches core DNS strategy to `prefer_ipv6`, prioritizes AAAA resolution with automatic IPv4 fallback, and displays IPv6 server addresses properly in LTR.
+* **Windows Desktop Host (`platform/windows/host`):**
+  * Generates sing-box v1.14 configurations for `VLESS` (TLS/Reality/Vision), `VMess`, `Trojan`, `Shadowsocks`, `Hysteria2`, `Hysteria`, `TUIC`, `AnyTLS`, and `WireGuard` endpoints, with optional TUN (`address` array), mixed system proxy, IPv6, custom direct domains/CIDRs, subscription quota/expiry metadata, and DPAPI-encrypted local state.
+  * Verifies traffic through the local mixed inbound before reporting **connected** (`ERR-TUNNEL-VERIFY`) and blocks TUN startup without elevation (`ERR-TUN-ADMIN`). Packaging is handled by `scripts/build_windows.ps1` with pinned sing-box v1.14.4 and Wintun 0.14.1; real Windows TUN/system-proxy/DPAPI validation must still run on a Windows host.
+* **Configurable IPv6 Support (On by Default):**
+  * Toggleable in **Settings → IPv6 Support**. Enabled by default. When disabled, enforces `ipv4_only` DNS strategy and strict IPv4 latency probing; when enabled, switches core DNS strategy to `prefer_ipv6`, prioritizes AAAA resolution with automatic IPv4 fallback, and displays IPv6 server addresses properly in LTR.
 * **UX, Diagnostics & Smart Connection:**
-  * Bilingual (Persian / English) interface with first-launch Language & Theme onboarding, 6 theme presets, Android Quick Settings Tile, dedicated **About Us** screen (Legal, Third-Party Licenses, GitHub Releases update checker), and one-tap **Reset Settings**.
+  * Multilingual (Persian / English / Russian / Chinese) interface with first-launch Language & Theme onboarding, 6 theme presets, Android Quick Settings Tile, dedicated **About Us** screen (Legal, Third-Party Licenses, GitHub Releases update checker), and one-tap **Reset Settings**.
   * Real TCP ping probing, one-tap Smart Mode server selection with automatic health-check failover, live throughput & session statistics, sleep/unlock socket recovery (`onBlockedStatusChanged`, Light Doze & OEM background-restriction telemetry), and redacted diagnostic error reporting.
 
 ### Repository Structure
@@ -83,6 +86,13 @@ cd app
 flutter build apk --release --split-per-abi
 ```
 
+#### Build the Windows Bundle (run on Windows)
+```powershell
+pwsh scripts/build_windows.ps1
+```
+
+This builds the Flutter Windows GUI, the Go host (`SpeedllConnectHost.exe`), and bundles pinned `sing-box.exe` v1.14.4 plus `wintun.dll` 0.14.1. If Inno Setup 6 is installed, it also produces `dist/Speedll-Connect-Setup-v1.13.1.exe` (Program Files install, Start Menu/desktop shortcuts, uninstaller). A Flutter Windows release cannot be built from Linux; only the Go host can be cross-compiled and config-tested there.
+
 See [docs/BUILD_AND_TOOLCHAIN_FA.md](docs/BUILD_AND_TOOLCHAIN_FA.md) for detailed Android SDK, NDK, and `libbox.aar` setup notes.
 
 ### Security & Non-Negotiable Engineering Rules
@@ -106,9 +116,9 @@ A final open-source or commercial license for **Speedll Connect** has not yet be
 
 ### معرفی پروژه
 
-**Speedll Connect** یک کلاینت VPN چندسکویی مدرن و متن‌محور بر پایه **Flutter** و هسته بومی **`sing-box` (`libbox v1.14.4`)** است (به همراه میزبان Go اختصاصی برای ویندوز). این پروژه شامل رابط کاربری دوزبانه (فارسی/انگلیسی)، تم‌های متنوع روشن و تاریک، سنجش پینگ واقعی و انتخاب هوشمند سرور، مسیریابی منطقه‌ای، پشتیبانی کامل از اشتراک‌های Hiddify/پنل‌ها و پشتیبانی اختیاری از **IPv6** است.
+**Speedll Connect** یک کلاینت VPN چندسکویی مدرن و متن‌محور بر پایه **Flutter** و هسته بومی **`sing-box` (`libbox v1.14.4`)** است (به همراه میزبان Go اختصاصی برای ویندوز). این پروژه شامل رابط کاربری چهارزبانه (فارسی/انگلیسی/روسی/چینی)، تم‌های متنوع روشن و تاریک، سنجش پینگ واقعی و انتخاب هوشمند سرور، مسیریابی منطقه‌ای، پشتیبانی کامل از اشتراک‌های Hiddify/پنل‌ها و پشتیبانی قابل‌تنظیم از **IPv6** است.
 
-* **نسخه فعلی اپلیکیشن:** `1.11.0 (Build 19)`
+* **نسخه فعلی اپلیکیشن:** `1.13.1 (Build 22)`
 * **هسته اصلی اندروید:** `sing-box` (`libbox v1.14.4`)
 * **رابط کاربری:** Flutter (`Dart SDK >=3.5.0 <4.0.0` و Riverpod)
 * **پلتفرم‌های فعال فعلی:** Android (`LibboxVpnService` + TUN بومی) و Windows (`platform/windows/host`)
@@ -123,8 +133,11 @@ A final open-source or commercial license for **Speedll Connect** has not yet be
 * **هسته TUN بومی اندروید (`sing-box` / `libbox v1.14.4`):**
   * یک ورودی TUN بومی با استک `gvisor`، آدرس‌دهی هم‌زمان IPv4/IPv6 (`172.19.0.1/30` و `fdfe:dcba:9876::1/126`)، MTU `9000`، وراثت وضعیت metered از شبکه زیرین و `LocalResolver` بومی با تفکیک دقیق `IPv4`/`IPv6`.
   * مسیریابی آگاه از منطقه (عبور مستقیم دامنه‌های داخلی و LAN + قوانین مستقیم سفارشی کاربر)، تنظیم DNS راه دور و مستقیم (پریست یا دستی)، سوییچ اختیاری Sniffing (پیش‌فرض خاموش)، Multiplex/smux و Kill Switch.
-* **پشتیبانی اختیاری از IPv6 (پیش‌فرض خاموش):**
-  * قابل فعال‌سازی از **تنظیمات ← پشتیبانی از IPv6**. در حالت خاموش، استراتژی DNS روی `ipv4_only` می‌ماند و جستجوی پینگ روی IPv4 قفل می‌شود؛ با روشن شدن آن، اولویت `prefer_ipv6` در هسته، DNS و پینگ فعال شده و آدرس IPv6 سرور با چیدمان صحیح LTR در صفحه خانه و لیست سرورها نمایش داده می‌شود.
+* **میزبان دسکتاپ ویندوز (`platform/windows/host`):**
+  * تولید کانفیگ sing-box نسخه ۱.۱۴ برای `VLESS` (TLS/Reality/Vision)، `VMess`، `Trojan`، `Shadowsocks`، `Hysteria2`، `Hysteria`، `TUIC`، `AnyTLS` و `WireGuard` به‌همراه TUN اختیاری (آرایه `address`)، پروکسی سیستم، IPv6، قوانین مستقیم سفارشی، اطلاعات حجم/انقضای اشتراک و ذخیره‌سازی state رمزنگاری‌شده با DPAPI.
+  * پیش از اعلام **connected** عبور ترافیک از inbound محلی را تأیید می‌کند (`ERR-TUNNEL-VERIFY`) و اجرای TUN بدون دسترسی Administrator را رد می‌کند (`ERR-TUN-ADMIN`). بسته‌بندی با `scripts/build_windows.ps1` و sing-box v1.14.4 و Wintun 0.14.1 انجام می‌شود؛ اعتبارسنجی واقعی TUN/پروکسی سیستم/DPAPI باید روی ویندوز اجرا شود.
+* **پشتیبانی قابل‌تنظیم از IPv6 (پیش‌فرض روشن):**
+  * قابل فعال‌سازی از **تنظیمات ← پشتیبانی از IPv6** (پیش‌فرض روشن). در حالت خاموش، استراتژی DNS روی `ipv4_only` می‌ماند و جستجوی پینگ روی IPv4 قفل می‌شود؛ با روشن شدن آن، اولویت `prefer_ipv6` در هسته، DNS و پینگ فعال شده و آدرس IPv6 سرور با چیدمان صحیح LTR در صفحه خانه و لیست سرورها نمایش داده می‌شود.
 * **تجربه کاربری و عیب‌یابی:**
   * انتخاب زبان و تم در اولین اجرا با ۶ تم آماده روشن/تاریک، کاشی سریع نوار وضعیت اندروید (Quick Settings Tile)، صفحه اختصاصی **درباره ما** (شرایط استفاده، حریم خصوصی، مجوزهای شخص ثالث، بررسی به‌روزرسانی گیت‌هاب) و دکمه **بازنشانی تنظیمات**.
   * سنجش پینگ واقعی، حالت هوشمند (Smart Mode)، نمودار زنده ترافیک، بازیابی خودکار سوکت پس از خواب صفحه و محدودیت پس‌زمینه (`onBlockedStatusChanged` و بازگشایی قفل)، و گزارش خطای تشخیصی بدون افشای UUID/رمز/توکن.
@@ -172,7 +185,7 @@ cd app
 flutter build apk --release --split-per-abi
 ```
 
-جزئیات بیشتر ابزارها و ساخت `libbox.aar` در [docs/BUILD_AND_TOOLCHAIN_FA.md](docs/BUILD_AND_TOOLCHAIN_FA.md) ثبت شده است.
+جزئیات بیشتر ابزارها و ساخت `libbox.aar` در [docs/BUILD_AND_TOOLCHAIN_FA.md](docs/BUILD_AND_TOOLCHAIN_FA.md) ثبت شده است. روی ویندوز، `pwsh scripts/build_windows.ps1` علاوه بر ZIP، در صورت نصب Inno Setup 6 فایل نصب `dist/Speedll-Connect-Setup-v1.13.1.exe` را می‌سازد.
 
 ### اصول غیرقابل مذاکره
 

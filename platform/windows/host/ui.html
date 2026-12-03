@@ -42,6 +42,7 @@ body {
 .status-pill.connected { background: #22C55E; box-shadow: 0 0 18px rgba(34,197,94,0.65); }
 .status-pill.connecting { background: #F59E0B; }
 .status-pill.failed { background: #EF4444; }
+.status-pill.unverified { background: #F59E0B; box-shadow: 0 0 18px rgba(245,158,11,0.55); }
 .error-box {
   background: rgba(127,29,29,0.88); border: 1px solid #F87171; color: #fff;
   padding: 9px 12px; border-radius: 14px; font-size: 12px; margin-bottom: 12px; text-align: center;
@@ -88,6 +89,17 @@ body {
   font-size: 14px; font-weight: 700; cursor: pointer;
 }
 .btn-outline:hover { opacity: 0.92; }
+.btn-danger { color: #F87171; border-color: rgba(248,113,113,0.45); }
+.sub-row {
+  display: flex; align-items: center; gap: 8px; padding: 8px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 12px;
+}
+.sub-row:last-child { border-bottom: none; }
+.sub-meta { font-size: 10.5px; opacity: 0.72; margin-top: 2px; }
+.small-input {
+  width: 100%; padding: 9px 12px; border-radius: 12px; border: 1px solid var(--border);
+  background: rgba(0,0,0,0.25); color: var(--text); font-size: 12px; direction: ltr;
+}
 .search-input {
   width: 100%; padding: 11px 14px; border-radius: 16px; border: 1px solid var(--border);
   background: rgba(0,0,0,0.25); color: var(--text); font-size: 13px; margin: 10px 0;
@@ -148,14 +160,14 @@ select {
 <body>
 <div class="appbar">
   <div class="appbar-title">Speedll Connect</div>
-  <button class="icon-btn" id="btnRefreshSubs" title="به‌روزرسانی اشتراک‌ها" onclick="refreshSubs()">🔄</button>
+  <button class="icon-btn" id="btnRefreshSubs" data-i18n-title="refreshSubs" title="به‌روزرسانی اشتراک‌ها" onclick="refreshSubs()">🔄</button>
 </div>
 
 <div class="content">
   <!-- TAB 0: HOME -->
   <div class="tab-view active" id="tab0">
     <div class="center">
-      <div class="sec-header" id="lblSecured">🛡️ اتصال امن</div>
+      <div class="sec-header" id="lblSecured" data-i18n="secured">🛡️ اتصال امن</div>
       <div class="timer" id="lblTimer">00:00:00</div>
       <div><span class="status-pill" id="lblStatus">قطع شده</span></div>
       <div class="error-box" id="errBox" style="display:none"></div>
@@ -165,7 +177,7 @@ select {
       </div>
       <div class="ping-pill" onclick="pingAll()">
         <span id="homeFlag">🌐</span>
-        <span id="homeCountry">سرور</span>
+        <span id="homeCountry" data-i18n="server">سرور</span>
         <span>|</span>
         <span id="homePing">پینگ لحظه‌ای: — ms</span>
       </div>
@@ -175,7 +187,7 @@ select {
       <div class="flag-circle" id="cardFlag">🌐</div>
       <div style="flex:1;overflow:hidden">
         <div style="display:flex;align-items:center;gap:6px">
-          <span style="font-size:11.5px;color:var(--subtext);font-weight:700" id="lblProfilesCard">پروفایل‌ها</span>
+          <span style="font-size:11.5px;color:var(--subtext);font-weight:700" id="lblProfilesCard" data-i18n="profiles">پروفایل‌ها</span>
           <span class="badge" id="lblModeBadge">دستی</span>
         </div>
         <div style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:3px" id="cardServerName">انتخاب پروفایل</div>
@@ -184,28 +196,37 @@ select {
       <div style="width:38px;height:38px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center">➔</div>
     </div>
 
-    <button class="btn-outline" onclick="openImportModal()" id="btnAddSub">🔗 افزودن اشتراک یا کانفیگ</button>
-    <div class="center" style="font-size:11.5px;opacity:0.6;margin-top:10px" id="lblFooter">هسته متصل: sing-box v1.14.4 · نسخه ویندوز</div>
+    <div class="card" id="subInfoCard" style="display:none">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <div style="font-weight:800;font-size:13px" id="subInfoTitle">اطلاعات اشتراک</div>
+        <span class="badge" id="subInfoBadge">فعال</span>
+      </div>
+      <div style="font-size:11.5px;opacity:0.82;margin-top:6px" id="subInfoUsage">—</div>
+      <div style="font-size:11.5px;opacity:0.82;margin-top:3px" id="subInfoExpire">—</div>
+    </div>
+
+    <button class="btn-outline" onclick="openImportModal()" id="btnAddSub" data-i18n="addSub">🔗 افزودن اشتراک یا کانفیگ</button>
+    <div class="center" style="font-size:11.5px;opacity:0.6;margin-top:10px" id="lblFooter" data-i18n="footer">هسته متصل: sing-box v1.14.4 · نسخه ویندوز</div>
   </div>
 
   <!-- TAB 1: PROFILES -->
   <div class="tab-view" id="tab1">
     <div class="row-between">
-      <h3 id="hdrProfiles">پروفایل‌ها</h3>
+      <h3 id="hdrProfiles" data-i18n="profiles">پروفایل‌ها</h3>
       <div style="display:flex;gap:6px">
-        <button class="chip" onclick="toggleSortPing()" id="btnSortPing">⇅ مرتب‌سازی پینگ</button>
-        <button class="chip active" onclick="pingAll()" id="btnPingAll">⚡ تست پینگ همه</button>
+        <button class="chip" onclick="toggleSortPing()" id="btnSortPing" data-i18n="sortPing">⇅ مرتب‌سازی پینگ</button>
+        <button class="chip active" onclick="pingAll()" id="btnPingAll" data-i18n="pingAll">⚡ تست پینگ همه</button>
         <button class="chip" onclick="openImportModal()">＋</button>
       </div>
     </div>
-    <input class="search-input" id="searchInput" placeholder="جستجوی نام سرور، کشور یا پروتکل..." oninput="renderProfiles()">
+    <input class="search-input" id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="جستجوی نام سرور، کشور یا پروتکل..." oninput="renderProfiles()">
     <div id="infoBanner" class="card" style="display:none;padding:9px 12px;margin-top:6px;margin-bottom:10px;font-size:11.5px"></div>
 
     <div class="card profile-main-card" style="margin-top:6px;margin-bottom:12px" onclick="enableSmartMode()">
       <div class="flag-circle">⚡</div>
       <div style="flex:1">
-        <div style="font-weight:800;font-size:14px" id="lblSmartTitle">حالت هوشمند (اتوماتیک)</div>
-        <div style="font-size:11.5px;opacity:0.8;margin-top:2px" id="lblSmartSub">انتخاب خودکار سریع‌ترین سرور بر اساس کمترین پینگ</div>
+        <div style="font-weight:800;font-size:14px" id="lblSmartTitle" data-i18n="smartTitle">حالت هوشمند (اتوماتیک)</div>
+        <div style="font-size:11.5px;opacity:0.8;margin-top:2px" id="lblSmartSub" data-i18n="smartSub">انتخاب خودکار سریع‌ترین سرور بر اساس کمترین پینگ</div>
       </div>
       <input type="radio" id="radioSmart" style="width:18px;height:18px">
     </div>
@@ -215,74 +236,98 @@ select {
 
   <!-- TAB 2: STATS -->
   <div class="tab-view" id="tab2">
-    <h3 class="center" style="margin-bottom:14px" id="hdrStats">آمار و جزئیات اتصال</h3>
+    <h3 class="center" style="margin-bottom:14px" id="hdrStats" data-i18n="statsTitle">آمار و جزئیات اتصال</h3>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
       <div class="card" style="margin-top:0">
-        <div style="font-size:11.5px;opacity:0.75">پورت پروکسی محلی</div>
+        <div style="font-size:11.5px;opacity:0.75" data-i18n="localProxy">پورت پروکسی محلی</div>
         <div style="font-size:15px;font-weight:800;color:var(--green);margin-top:4px" id="lblProxyPort">127.0.0.1:2080</div>
       </div>
       <div class="card" style="margin-top:0">
-        <div style="font-size:11.5px;opacity:0.75">پینگ لحظه‌ای</div>
+        <div style="font-size:11.5px;opacity:0.75" data-i18n="livePingShort">پینگ لحظه‌ای</div>
         <div style="font-size:15px;font-weight:800;color:var(--accent-light);margin-top:4px" id="statPing">— ms</div>
       </div>
     </div>
     <div class="card">
-      <div style="font-weight:800;margin-bottom:10px">جزئیات نشست ویندوز</div>
-      <div class="row-between"><span>وضعیت تونل:</span><strong id="statPhase">قطع شده</strong></div>
-      <div class="row-between"><span>کشور سرور:</span><strong id="statCountry">—</strong></div>
-      <div class="row-between"><span>پروتکل و حالت:</span><strong id="statProto">—</strong></div>
-      <div class="row-between"><span>مسیریابی:</span><strong id="statRoute">مستقیم برای .ir و LAN</strong></div>
+      <div style="font-weight:800;margin-bottom:10px" data-i18n="sessionDetails">جزئیات نشست ویندوز</div>
+      <div class="row-between"><span data-i18n="tunnelStatus">وضعیت تونل:</span><strong id="statPhase">قطع شده</strong></div>
+      <div class="row-between"><span data-i18n="serverCountry">کشور سرور:</span><strong id="statCountry">—</strong></div>
+      <div class="row-between"><span data-i18n="protocolMode">پروتکل و حالت:</span><strong id="statProto">—</strong></div>
+      <div class="row-between"><span data-i18n="routing">مسیریابی:</span><strong id="statRoute">مستقیم برای .ir و LAN</strong></div>
+      <div class="row-between"><span data-i18n="verifyTraffic">تأیید عبور ترافیک:</span><strong id="statVerified">—</strong></div>
+      <div class="row-between"><span data-i18n="tunMode">حالت TUN:</span><strong id="statTun">خاموش</strong></div>
     </div>
   </div>
 
   <!-- TAB 3: SETTINGS -->
   <div class="tab-view" id="tab3">
-    <h3 class="center" style="margin-bottom:12px" id="hdrSettings">تنظیمات پیشرفته</h3>
+    <h3 class="center" style="margin-bottom:12px" id="hdrSettings" data-i18n="advancedSettings">تنظیمات پیشرفته</h3>
     <div class="card">
-      <div style="font-weight:800;color:var(--subtext);margin-bottom:8px">عمومی، زبان و ۶ تم رنگی</div>
+      <div style="font-weight:800;color:var(--subtext);margin-bottom:8px" data-i18n="generalLanguageTheme">عمومی، زبان و ۶ تم رنگی</div>
       <div class="chip-row">
-        <button class="chip" id="langFa" onclick="setLang('fa')">فارسی (Persian)</button>
-        <button class="chip" id="langEn" onclick="setLang('en')">English (انگلیسی)</button>
+        <button class="chip" id="langFa" onclick="setLang('fa')">فارسی</button>
+        <button class="chip" id="langEn" onclick="setLang('en')">English</button>
+        <button class="chip" id="langRu" onclick="setLang('ru')">Русский</button>
+        <button class="chip" id="langZh" onclick="setLang('zh')">中文</button>
       </div>
-      <div style="font-size:12px;margin-top:12px;opacity:0.85">انتخاب تم برنامه:</div>
+      <div style="font-size:12px;margin-top:12px;opacity:0.85" data-i18n="chooseTheme">انتخاب تم برنامه:</div>
       <div class="chip-row" id="themeChips">
-        <button class="chip" onclick="setTheme('royalPurple')">🟣 بنفش نئونی</button>
-        <button class="chip" onclick="setTheme('midnightDark')">⚫ دارک کلاسیک</button>
-        <button class="chip" onclick="setTheme('cyberCyan')">🔵 فیروزه‌ای</button>
-        <button class="chip" onclick="setTheme('emeraldGreen')">🟢 سبز زمردی</button>
-        <button class="chip" onclick="setTheme('oceanBlue')">🔷 آبی اقیانوسی</button>
-        <button class="chip" onclick="setTheme('cleanLight')">⚪ لایت / روشن</button>
+        <button class="chip" onclick="setTheme('royalPurple')" data-i18n="themeRoyalPurple">🟣 بنفش نئونی</button>
+        <button class="chip" onclick="setTheme('midnightDark')" data-i18n="themeMidnight">⚫ دارک کلاسیک</button>
+        <button class="chip" onclick="setTheme('cyberCyan')" data-i18n="themeCyber">🔵 فیروزه‌ای</button>
+        <button class="chip" onclick="setTheme('emeraldGreen')" data-i18n="themeEmerald">🟢 سبز زمردی</button>
+        <button class="chip" onclick="setTheme('oceanBlue')" data-i18n="themeOcean">🔷 آبی اقیانوسی</button>
+        <button class="chip" onclick="setTheme('cleanLight')" data-i18n="themeLight">⚪ لایت / روشن</button>
       </div>
     </div>
 
     <div class="card">
-      <div style="font-weight:800;color:var(--subtext);margin-bottom:8px">مسیریابی و قوانین منطقه</div>
+      <div style="font-weight:800;color:var(--subtext);margin-bottom:8px" data-i18n="routingRules">مسیریابی و قوانین منطقه</div>
       <div class="row-between">
-        <span>عبور مستقیم سایت‌ها و بانک‌های داخلی (.ir)</span>
+        <span data-i18n="bypassIran">عبور مستقیم سایت‌ها و بانک‌های داخلی (.ir)</span>
         <input type="checkbox" id="chkIran" onchange="saveRouting()">
       </div>
       <div class="row-between">
-        <span>عبور مستقیم شبکه محلی (LAN / Private IP)</span>
+        <span data-i18n="bypassLan">عبور مستقیم شبکه محلی (LAN / Private IP)</span>
         <input type="checkbox" id="chkLan" onchange="saveRouting()">
       </div>
       <div class="row-between">
-        <span>تشخیص هوشمند ترافیک (Traffic Sniffing)</span>
+        <span data-i18n="sniff">تشخیص هوشمند ترافیک (Traffic Sniffing)</span>
         <input type="checkbox" id="chkSniff" onchange="saveRouting()">
       </div>
       <div class="row-between">
-        <span>تجمیع اتصالات (Multiplex / Mux)</span>
+        <span data-i18n="mux">تجمیع اتصالات (Multiplex / Mux)</span>
         <input type="checkbox" id="chkMux" onchange="saveRouting()">
       </div>
       <div class="row-between">
-        <span>سرور Remote DNS</span>
+        <span data-i18n="ipv6">پشتیبانی IPv6 در تونل</span>
+        <input type="checkbox" id="chkIpv6" onchange="saveRouting()">
+      </div>
+      <div class="row-between">
+        <span data-i18n="verifyBefore">تأیید عبور ترافیک قبل از اتصال</span>
+        <input type="checkbox" id="chkVerify" onchange="saveRouting()">
+      </div>
+      <div class="row-between">
+        <span data-i18n="tunAdmin">حالت TUN (نیازمند دسترسی Administrator)</span>
+        <input type="checkbox" id="chkTun" onchange="saveRouting()">
+      </div>
+      <div class="row-between">
+        <span data-i18n="remoteDns">سرور Remote DNS</span>
         <select id="selRemoteDns" onchange="saveRouting()">
           <option value="1.1.1.1">1.1.1.1 (Cloudflare)</option>
           <option value="8.8.8.8">8.8.8.8 (Google)</option>
           <option value="9.9.9.9">9.9.9.9 (Quad9)</option>
         </select>
       </div>
+      <div class="row-between" style="margin-top:10px">
+        <span data-i18n="customDomains">قوانین مستقیم سفارشی (دامنه‌ها)</span>
+      </div>
+      <input class="small-input" id="txtCustomDomains" placeholder="example.com, example.org" onchange="saveCustomRules()">
+      <div class="row-between" style="margin-top:10px">
+        <span data-i18n="customCidrs">قوانین مستقیم سفارشی (CIDR)</span>
+      </div>
+      <input class="small-input" id="txtCustomCidrs" placeholder="10.0.0.0/8, 192.168.0.0/16" onchange="saveCustomRules()">
       <div class="row-between">
-        <span>سرور Direct DNS</span>
+        <span data-i18n="directDns">سرور Direct DNS</span>
         <select id="selDirectDns" onchange="saveRouting()">
           <option value="8.8.8.8">8.8.8.8 (Google)</option>
           <option value="1.1.1.1">1.1.1.1 (Cloudflare)</option>
@@ -292,10 +337,16 @@ select {
     </div>
 
     <div class="card">
-      <div style="font-weight:800;color:var(--subtext);margin-bottom:8px">مدیریت اشتراک‌ها و اطلاعات نسخه</div>
-      <div class="row-between"><span>نسخه داخلی برنامه:</span><strong>1.4.0 (Build 9)</strong></div>
-      <div class="row-between"><span>موتور هسته ویندوز:</span><strong>sing-box v1.14.4</strong></div>
-      <button class="btn-outline" style="color:#F87171;border-color:rgba(248,113,113,0.4)" onclick="clearAllProfiles()">🗑️ پاک‌سازی همه پروفایل‌ها</button>
+      <div style="font-weight:800;color:var(--subtext);margin-bottom:8px" data-i18n="subManagement">مدیریت اشتراک‌ها و اطلاعات نسخه</div>
+      <div class="row-between"><span data-i18n="appVersion">نسخه داخلی برنامه:</span><strong id="lblAppVersion">1.13.1 (Build 22)</strong></div>
+      <div class="row-between"><span data-i18n="coreVersion">موتور هسته ویندوز:</span><strong id="lblCoreVersion">sing-box v1.14.4</strong></div>
+      <button class="btn-outline" onclick="resetSettings()" data-i18n="resetSettings">♻️ بازنشانی تنظیمات (پروفایل‌ها حفظ می‌شوند)</button>
+      <button class="btn-outline btn-danger" onclick="clearAllProfiles()" data-i18n="clearProfiles">🗑️ پاک‌سازی همه پروفایل‌ها</button>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:800;color:var(--subtext);margin-bottom:8px" data-i18n="savedSubs">اشتراک‌های ذخیره‌شده</div>
+      <div id="subscriptionsList" style="font-size:12px"></div>
     </div>
   </div>
 </div>
@@ -310,13 +361,13 @@ select {
 <!-- IMPORT MODAL -->
 <div class="modal-bg" id="importModal">
   <div class="modal-box">
-    <h4>افزودن اشتراک هوشمند (all.txt) یا کانفیگ</h4>
-    <p style="font-size:12px;opacity:0.8;margin-top:6px">لینک اشتراک HTTPS (مثل all.txt) یا کانفیگ‌های VLESS / VMess / Trojan / Hysteria2 را وارد کنید:</p>
-    <textarea id="importInput" placeholder="https://.../sub/.../all.txt یا vless://..."></textarea>
+    <h4 data-i18n="importTitle">افزودن اشتراک هوشمند (all.txt) یا کانفیگ</h4>
+    <p style="font-size:12px;opacity:0.8;margin-top:6px" data-i18n="importHint">لینک اشتراک HTTPS (مثل all.txt) یا کانفیگ‌های VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / Hysteria / TUIC / AnyTLS / WireGuard را وارد کنید:</p>
+    <textarea id="importInput" data-i18n-placeholder="importPlaceholder" placeholder="https://.../sub/.../all.txt یا vless://..."></textarea>
     <div id="importErr" style="color:#F87171;font-size:12px;margin-top:6px"></div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
-      <button class="chip" onclick="closeImportModal()">انصراف</button>
-      <button class="chip active" id="btnSubmitImport" onclick="submitImport()">افزودن سرورها</button>
+      <button class="chip" onclick="closeImportModal()" data-i18n="cancel">انصراف</button>
+      <button class="chip active" id="btnSubmitImport" onclick="submitImport()" data-i18n="addServers">افزودن سرورها</button>
     </div>
   </div>
 </div>
@@ -324,6 +375,310 @@ select {
 <script>
 let appState = null;
 let sortByPing = false;
+
+const I18N = {
+  en: {
+    refreshSubs: 'Refresh subscriptions',
+    secured: '🛡️ Secure Connection',
+    server: 'Server',
+    profiles: 'Profiles',
+    addSub: '🔗 Add subscription or config',
+    footer: 'Core: sing-box v1.14.4 · Windows edition',
+    sortPing: '⇅ Sort by ping',
+    pingAll: '⚡ Ping all',
+    searchPlaceholder: 'Search server name, country or protocol...',
+    smartTitle: 'Smart mode (automatic)',
+    smartSub: 'Automatically choose the fastest server by lowest ping',
+    statsTitle: 'Connection stats & details',
+    localProxy: 'Local proxy port',
+    livePingShort: 'Live ping',
+    sessionDetails: 'Windows session details',
+    tunnelStatus: 'Tunnel status:',
+    serverCountry: 'Server country:',
+    protocolMode: 'Protocol & mode:',
+    routing: 'Routing:',
+    verifyTraffic: 'Traffic verification:',
+    tunMode: 'TUN mode:',
+    advancedSettings: 'Advanced settings',
+    generalLanguageTheme: 'General, language and 6 color themes',
+    chooseTheme: 'Choose app theme:',
+    themeRoyalPurple: '🟣 Neon purple',
+    themeMidnight: '⚫ Classic dark',
+    themeCyber: '🔵 Cyan',
+    themeEmerald: '🟢 Emerald green',
+    themeOcean: '🔷 Ocean blue',
+    themeLight: '⚪ Light',
+    routingRules: 'Routing & regional rules',
+    bypassIran: 'Direct access to domestic sites and banks (.ir)',
+    bypassLan: 'Direct access to local network (LAN / Private IP)',
+    sniff: 'Smart traffic detection (Traffic Sniffing)',
+    mux: 'Connection multiplexing (Multiplex / Mux)',
+    ipv6: 'IPv6 support in tunnel',
+    verifyBefore: 'Verify traffic before connecting',
+    tunAdmin: 'TUN mode (requires Administrator)',
+    remoteDns: 'Remote DNS server',
+    customDomains: 'Custom direct rules (domains)',
+    customCidrs: 'Custom direct rules (CIDR)',
+    directDns: 'Direct DNS server',
+    subManagement: 'Subscription management & version info',
+    appVersion: 'Internal app version:',
+    coreVersion: 'Windows core engine:',
+    resetSettings: '♻️ Reset settings (profiles are kept)',
+    clearProfiles: '🗑️ Clear all profiles',
+    savedSubs: 'Saved subscriptions',
+    importTitle: 'Add smart subscription (all.txt) or config',
+    importHint: 'Enter an HTTPS subscription link (e.g. all.txt) or VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / Hysteria / TUIC / AnyTLS / WireGuard config:',
+    importPlaceholder: 'https://.../sub/.../all.txt or vless://...',
+    cancel: 'Cancel',
+    addServers: 'Add servers',
+    phaseConnected: 'Connected',
+    phaseConnecting: 'Connecting...',
+    phaseFailed: 'Connection failed',
+    phaseDisconnected: 'Disconnected',
+    phaseUnverified: 'Connected (unverified)',
+    smartBadge: 'SMART',
+    manualBadge: 'MANUAL',
+    selectProfile: 'Select profile',
+    noServer: 'No servers added yet',
+    livePing: 'Live ping: ',
+    verified: 'Verified',
+    notVerified: 'Not verified',
+    disabled: 'Disabled',
+    on: 'On',
+    off: 'Off',
+    directIr: 'Direct .ir',
+    directLan: 'Direct LAN',
+    systemProxy: 'System proxy',
+    noExpiry: 'No expiry',
+    expired: 'Expired',
+    usage: 'Usage: ',
+    expires: 'Expires: ',
+    activeBadge: 'ACTIVE',
+    expiredBadge: 'EXPIRED',
+    noSubs: 'No subscriptions saved yet.',
+    pinging: '⏳ Pinging...',
+    pingAllBtn: '⚡ Ping all',
+    fetching: 'Fetching...',
+    importError: 'Failed to add subscription',
+    confirmReset: 'Reset settings to defaults? Profiles and subscriptions will be kept.',
+    confirmDeleteSub: 'Delete this subscription and its profiles?',
+    delete: 'Delete',
+    deleteSub: 'Delete subscription',
+    infoBanner: 'ℹ️ Subscription info: ',
+    subscription: 'Subscription',
+    timeout: 'Timeout'
+  },
+  ru: {
+    refreshSubs: 'Обновить подписки',
+    secured: '🛡️ Безопасное подключение',
+    server: 'Сервер',
+    profiles: 'Профили',
+    addSub: '🔗 Добавить подписку или конфиг',
+    footer: 'Ядро: sing-box v1.14.4 · Windows',
+    sortPing: '⇅ Сортировать по пингу',
+    pingAll: '⚡ Проверить пинг всех',
+    searchPlaceholder: 'Поиск по имени сервера, стране или протоколу...',
+    smartTitle: 'Умный режим (автоматически)',
+    smartSub: 'Автоматически выбирает самый быстрый сервер по минимальному пингу',
+    statsTitle: 'Статистика и детали подключения',
+    localProxy: 'Локальный прокси-порт',
+    livePingShort: 'Текущий пинг',
+    sessionDetails: 'Детали сессии Windows',
+    tunnelStatus: 'Статус туннеля:',
+    serverCountry: 'Страна сервера:',
+    protocolMode: 'Протокол и режим:',
+    routing: 'Маршрутизация:',
+    verifyTraffic: 'Проверка трафика:',
+    tunMode: 'Режим TUN:',
+    advancedSettings: 'Дополнительные настройки',
+    generalLanguageTheme: 'Общие, язык и 6 цветовых тем',
+    chooseTheme: 'Выберите тему:',
+    themeRoyalPurple: '🟣 Неоновый фиолетовый',
+    themeMidnight: '⚫ Классическая тёмная',
+    themeCyber: '🔵 Бирюзовая',
+    themeEmerald: '🟢 Изумрудная',
+    themeOcean: '🔷 Океанский синий',
+    themeLight: '⚪ Светлая',
+    routingRules: 'Маршрутизация и региональные правила',
+    bypassIran: 'Прямой доступ к местным сайтам и банкам (.ir)',
+    bypassLan: 'Прямой доступ к локальной сети (LAN / Private IP)',
+    sniff: 'Умное определение трафика (Traffic Sniffing)',
+    mux: 'Мультиплексирование соединений (Multiplex / Mux)',
+    ipv6: 'Поддержка IPv6 в туннеле',
+    verifyBefore: 'Проверять трафик перед подключением',
+    tunAdmin: 'Режим TUN (требует прав администратора)',
+    remoteDns: 'Удалённый DNS-сервер',
+    customDomains: 'Пользовательские правила (домены)',
+    customCidrs: 'Пользовательские правила (CIDR)',
+    directDns: 'Прямой DNS-сервер',
+    subManagement: 'Управление подписками и версия',
+    appVersion: 'Внутренняя версия:',
+    coreVersion: 'Ядро Windows:',
+    resetSettings: '♻️ Сбросить настройки (профили сохраняются)',
+    clearProfiles: '🗑️ Удалить все профили',
+    savedSubs: 'Сохранённые подписки',
+    importTitle: 'Добавить умную подписку (all.txt) или конфиг',
+    importHint: 'Введите HTTPS-ссылку подписки (например all.txt) или конфиг VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / Hysteria / TUIC / AnyTLS / WireGuard:',
+    importPlaceholder: 'https://.../sub/.../all.txt или vless://...',
+    cancel: 'Отмена',
+    addServers: 'Добавить серверы',
+    phaseConnected: 'Подключено',
+    phaseConnecting: 'Подключение...',
+    phaseFailed: 'Ошибка подключения',
+    phaseDisconnected: 'Отключено',
+    phaseUnverified: 'Подключено (без проверки)',
+    smartBadge: 'УМНЫЙ',
+    manualBadge: 'ВРУЧНУЮ',
+    selectProfile: 'Выбрать профиль',
+    noServer: 'Серверы ещё не добавлены',
+    livePing: 'Текущий пинг: ',
+    verified: 'Проверено',
+    notVerified: 'Не проверено',
+    disabled: 'Отключено',
+    on: 'Вкл.',
+    off: 'Выкл.',
+    directIr: 'Прямо .ir',
+    directLan: 'Прямо LAN',
+    systemProxy: 'Системный прокси',
+    noExpiry: 'Без срока действия',
+    expired: 'Истекло',
+    usage: 'Использовано: ',
+    expires: 'Истекает: ',
+    activeBadge: 'АКТИВНА',
+    expiredBadge: 'ИСТЕКЛА',
+    noSubs: 'Подписки ещё не сохранены.',
+    pinging: '⏳ Проверка пинга...',
+    pingAllBtn: '⚡ Проверить пинг всех',
+    fetching: 'Загрузка...',
+    importError: 'Ошибка добавления подписки',
+    confirmReset: 'Сбросить настройки по умолчанию? Профили и подписки сохранятся.',
+    confirmDeleteSub: 'Удалить эту подписку и её профили?',
+    delete: 'Удалить',
+    deleteSub: 'Удалить подписку',
+    infoBanner: 'ℹ️ Информация о подписке: ',
+    subscription: 'Подписка',
+    timeout: 'Тайм-аут'
+  },
+  zh: {
+    refreshSubs: '刷新订阅',
+    secured: '🛡️ 安全连接',
+    server: '服务器',
+    profiles: '配置文件',
+    addSub: '🔗 添加订阅或配置',
+    footer: '核心：sing-box v1.14.4 · Windows 版',
+    sortPing: '⇅ 按延迟排序',
+    pingAll: '⚡ 全部测速',
+    searchPlaceholder: '搜索服务器名称、国家或协议...',
+    smartTitle: '智能模式（自动）',
+    smartSub: '根据最低延迟自动选择最快服务器',
+    statsTitle: '连接统计与详情',
+    localProxy: '本地代理端口',
+    livePingShort: '实时延迟',
+    sessionDetails: 'Windows 会话详情',
+    tunnelStatus: '隧道状态：',
+    serverCountry: '服务器国家：',
+    protocolMode: '协议与模式：',
+    routing: '路由：',
+    verifyTraffic: '流量验证：',
+    tunMode: 'TUN 模式：',
+    advancedSettings: '高级设置',
+    generalLanguageTheme: '通用、语言和 6 种主题',
+    chooseTheme: '选择应用主题：',
+    themeRoyalPurple: '🟣 霓虹紫',
+    themeMidnight: '⚫ 经典深色',
+    themeCyber: '🔵 青色',
+    themeEmerald: '🟢 翡翠绿',
+    themeOcean: '🔷 海洋蓝',
+    themeLight: '⚪ 浅色',
+    routingRules: '路由与区域规则',
+    bypassIran: '本地网站和银行直连（.ir）',
+    bypassLan: '局域网直连（LAN / Private IP）',
+    sniff: '智能流量识别（Traffic Sniffing）',
+    mux: '连接复用（Multiplex / Mux）',
+    ipv6: '隧道支持 IPv6',
+    verifyBefore: '连接前验证流量',
+    tunAdmin: 'TUN 模式（需要管理员权限）',
+    remoteDns: '远程 DNS 服务器',
+    customDomains: '自定义直连规则（域名）',
+    customCidrs: '自定义直连规则（CIDR）',
+    directDns: '直连 DNS 服务器',
+    subManagement: '订阅管理与版本信息',
+    appVersion: '内部版本：',
+    coreVersion: 'Windows 核心引擎：',
+    resetSettings: '♻️ 重置设置（保留配置文件）',
+    clearProfiles: '🗑️ 清除所有配置文件',
+    savedSubs: '已保存的订阅',
+    importTitle: '添加智能订阅（all.txt）或配置',
+    importHint: '输入 HTTPS 订阅链接（例如 all.txt）或 VLESS / VMess / Trojan / Shadowsocks / Hysteria2 / Hysteria / TUIC / AnyTLS / WireGuard 配置：',
+    importPlaceholder: 'https://.../sub/.../all.txt 或 vless://...',
+    cancel: '取消',
+    addServers: '添加服务器',
+    phaseConnected: '已连接',
+    phaseConnecting: '连接中...',
+    phaseFailed: '连接失败',
+    phaseDisconnected: '已断开',
+    phaseUnverified: '已连接（未验证）',
+    smartBadge: '智能',
+    manualBadge: '手动',
+    selectProfile: '选择配置文件',
+    noServer: '尚未添加服务器',
+    livePing: '实时延迟：',
+    verified: '已验证',
+    notVerified: '未验证',
+    disabled: '已禁用',
+    on: '开',
+    off: '关',
+    directIr: '直连 .ir',
+    directLan: '直连 LAN',
+    systemProxy: '系统代理',
+    noExpiry: '无到期时间',
+    expired: '已过期',
+    usage: '已用：',
+    expires: '到期：',
+    activeBadge: '有效',
+    expiredBadge: '已过期',
+    noSubs: '尚未保存订阅。',
+    pinging: '⏳ 正在测速...',
+    pingAllBtn: '⚡ 全部测速',
+    fetching: '正在获取...',
+    importError: '添加订阅失败',
+    confirmReset: '恢复默认设置？配置文件和订阅将保留。',
+    confirmDeleteSub: '删除此订阅及其配置文件？',
+    delete: '删除',
+    deleteSub: '删除订阅',
+    infoBanner: 'ℹ️ 订阅信息：',
+    subscription: '订阅',
+    timeout: '超时'
+  }
+};
+
+function currentLang() {
+  return (appState && appState.language) || 'fa';
+}
+
+function t(key, faText) {
+  const lang = currentLang();
+  if (lang === 'fa') return faText !== undefined ? faText : (I18N.fa && I18N.fa[key]) || key;
+  return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || (faText !== undefined ? faText : key);
+}
+
+function applyStaticI18n() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (el.dataset.i18nOriginal === undefined) el.dataset.i18nOriginal = el.textContent;
+    el.textContent = currentLang() === 'fa' ? el.dataset.i18nOriginal : t(key, el.dataset.i18nOriginal);
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    const key = el.getAttribute('data-i18n-title');
+    if (el.dataset.i18nTitleOriginal === undefined) el.dataset.i18nTitleOriginal = el.title;
+    el.title = currentLang() === 'fa' ? el.dataset.i18nTitleOriginal : t(key, el.dataset.i18nTitleOriginal);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const key = el.getAttribute('data-i18n-placeholder');
+    if (el.dataset.i18nPlaceholderOriginal === undefined) el.dataset.i18nPlaceholderOriginal = el.placeholder;
+    el.placeholder = currentLang() === 'fa' ? el.dataset.i18nPlaceholderOriginal : t(key, el.dataset.i18nPlaceholderOriginal);
+  });
+}
 
 const themes = {
   royalPurple: { bg1:'#3B1564', bg2:'#280E47', bg3:'#19072E', card:'rgba(52,22,88,0.82)', accent:'#9333EA', light:'#C084FC', text:'#FFF', sub:'#D8B4FE' },
@@ -351,21 +706,31 @@ function switchTab(idx) {
 
 function formatPing(ms) {
   if (ms === undefined || ms === null || ms === 0) return '— ms';
-  if (ms < 0) return 'Timeout';
+  if (ms < 0) return t('timeout', 'Timeout');
   return ms + ' ms';
 }
 
 function renderAll() {
   if (!appState) return;
   applyTheme(appState.themePreset);
-  const isFa = appState.language !== 'en';
-  document.documentElement.dir = isFa ? 'rtl' : 'ltr';
+  const lang = currentLang();
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'fa' ? 'rtl' : 'ltr';
+  applyStaticI18n();
+  ['Fa','En','Ru','Zh'].forEach(code => {
+    const btn = document.getElementById('lang' + code);
+    if (btn) btn.classList.toggle('active', lang === code.toLowerCase());
+  });
 
   const pill = document.getElementById('lblStatus');
   pill.className = 'status-pill ' + appState.phase;
-  const phaseMapFa = { connected:'متصل شد', connecting:'در حال اتصال...', failed:'خطا در اتصال', disconnected:'قطع شده' };
-  const phaseMapEn = { connected:'CONNECTED', connecting:'CONNECTING...', failed:'FAILED', disconnected:'DISCONNECTED' };
-  pill.textContent = (isFa ? phaseMapFa : phaseMapEn)[appState.phase] || appState.phase;
+  const faPhase = { connected:'متصل شد', connecting:'در حال اتصال...', failed:'خطا در اتصال', disconnected:'قطع شده' };
+  const phaseKeys = { connected:'phaseConnected', connecting:'phaseConnecting', failed:'phaseFailed', disconnected:'phaseDisconnected' };
+  pill.textContent = t(phaseKeys[appState.phase] || appState.phase, faPhase[appState.phase] || appState.phase);
+  if (appState.phase === 'connected' && !appState.verified) {
+    pill.classList.add('unverified');
+    pill.textContent = t('phaseUnverified', 'متصل (بدون تأیید)');
+  }
   const proxyPortLabel = document.getElementById('lblProxyPort');
   if (proxyPortLabel) proxyPortLabel.textContent = '127.0.0.1:' + (appState.mixedPort || 2080);
 
@@ -375,18 +740,18 @@ function renderAll() {
 
   const active = (appState.profiles || []).find(p => p.id === appState.activeProfileId);
   document.getElementById('homeFlag').textContent = appState.isSmartMode ? '⚡' : (active ? active.flagEmoji : '🌐');
-  document.getElementById('homeCountry').textContent = active ? (isFa ? active.countryFa : active.countryEn) : (isFa ? 'سرور' : 'Server');
-  document.getElementById('homePing').textContent = (isFa ? 'پینگ لحظه‌ای: ' : 'Live Ping: ') + formatPing(appState.livePingMs);
+  document.getElementById('homeCountry').textContent = active ? (lang === 'fa' ? active.countryFa : active.countryEn) : t('server', 'سرور');
+  document.getElementById('homePing').textContent = t('livePing', 'پینگ لحظه‌ای: ') + formatPing(appState.livePingMs);
 
   document.getElementById('cardFlag').textContent = appState.isSmartMode ? '⚡' : (active ? active.flagEmoji : '🌐');
-  document.getElementById('lblModeBadge').textContent = appState.isSmartMode ? (isFa ? 'هوشمند' : 'SMART') : (isFa ? 'دستی' : 'MANUAL');
-  document.getElementById('cardServerName').textContent = active ? active.displayName : (isFa ? 'انتخاب پروفایل' : 'Select Profile');
-  document.getElementById('cardServerSub').textContent = active ? (`IP ${active.serverAddress}:${active.serverPort} | ${active.transportTag} | ${formatPing(appState.livePingMs)}`) : (isFa ? 'هنوز سروری اضافه نشده است' : 'No profiles added yet');
+  document.getElementById('lblModeBadge').textContent = appState.isSmartMode ? t('smartBadge', 'هوشمند') : t('manualBadge', 'دستی');
+  document.getElementById('cardServerName').textContent = active ? active.displayName : t('selectProfile', 'انتخاب پروفایل');
+  document.getElementById('cardServerSub').textContent = active ? (`IP ${active.serverAddress}:${active.serverPort} | ${active.transportTag} | ${formatPing(appState.livePingMs)}`) : t('noServer', 'هنوز سروری اضافه نشده است');
 
   document.getElementById('radioSmart').checked = !!appState.isSmartMode;
   document.getElementById('statPing').textContent = formatPing(appState.livePingMs);
   document.getElementById('statPhase').textContent = pill.textContent;
-  document.getElementById('statCountry').textContent = active ? `${active.flagEmoji} ${isFa ? active.countryFa : active.countryEn}` : '—';
+  document.getElementById('statCountry').textContent = active ? `${active.flagEmoji} ${lang === 'fa' ? active.countryFa : active.countryEn}` : '—';
   document.getElementById('statProto').textContent = active ? active.transportTag : '—';
 
   const r = appState.routingOptions || {};
@@ -394,10 +759,28 @@ function renderAll() {
   document.getElementById('chkLan').checked = !!r.bypassLan;
   document.getElementById('chkSniff').checked = !!r.enableTrafficSniffing;
   document.getElementById('chkMux').checked = !!r.enableMux;
+  document.getElementById('chkIpv6').checked = !!r.enableIpv6;
+  document.getElementById('chkVerify').checked = !!r.verifyConnection;
+  document.getElementById('chkTun').checked = !!r.useTunMode;
+  document.getElementById('txtCustomDomains').value = (r.customDirectDomains || []).join(', ');
+  document.getElementById('txtCustomCidrs').value = (r.customDirectCidrs || []).join(', ');
   if (r.remoteDnsServer) document.getElementById('selRemoteDns').value = r.remoteDnsServer;
   if (r.directDnsServer) document.getElementById('selDirectDns').value = r.directDnsServer;
 
+  document.getElementById('statVerified').textContent = appState.phase === 'connected'
+    ? (appState.verified ? t('verified', 'تأیید شد') : (r.verifyConnection ? t('notVerified', 'تأیید نشد') : t('disabled', 'غیرفعال')))
+    : '—';
+  document.getElementById('statTun').textContent = r.useTunMode ? t('on', 'روشن') : t('off', 'خاموش');
+  document.getElementById('statRoute').textContent = [
+    r.bypassIranDomains ? t('directIr', 'مستقیم .ir') : '',
+    r.bypassLan ? t('directLan', 'مستقیم LAN') : '',
+    r.enableIpv6 ? 'IPv6' : 'IPv4',
+    r.useTunMode ? 'TUN' : t('systemProxy', 'پروکسی سیستم')
+  ].filter(Boolean).join(' · ');
+
   renderProfiles();
+  renderSubscriptionInfo();
+  renderSubscriptions();
 }
 
 function renderProfiles() {
@@ -411,7 +794,7 @@ function renderProfiles() {
   const banner = document.getElementById('infoBanner');
   if (infoNodes.length > 0 && realNodes.length > 0) {
     banner.style.display = 'block';
-    banner.innerHTML = '<strong>ℹ️ اطلاعات اشتراک: </strong>' + infoNodes.slice(0,3).map(n => n.displayName).join(' &nbsp;|&nbsp; ');
+    banner.innerHTML = '<strong>' + escapeHtml(t('infoBanner', 'ℹ️ اطلاعات اشتراک: ')) + '</strong>' + infoNodes.slice(0,3).map(n => escapeHtml(n.displayName)).join(' &nbsp;|&nbsp; ');
   } else {
     banner.style.display = 'none';
   }
@@ -433,7 +816,7 @@ function renderProfiles() {
 
   const container = document.getElementById('profilesList');
   if (filtered.length === 0) {
-    container.innerHTML = '<div class="center" style="opacity:0.7;padding:24px">هنوز سروری اضافه نشده است</div>';
+    container.innerHTML = '<div class="center" style="opacity:0.7;padding:24px">' + escapeHtml(t('noServer', 'هنوز سروری اضافه نشده است')) + '</div>';
     return;
   }
 
@@ -441,14 +824,108 @@ function renderProfiles() {
     const ms = (appState.profilePings || {})[p.id];
     const pCls = (!ms || ms === 0) ? 'ping-warn' : (ms < 0 ? 'ping-bad' : (ms < 200 ? 'ping-good' : 'ping-warn'));
     const isSel = p.id === appState.activeProfileId;
-    return `<div class="white-item ${isSel ? 'selected' : ''}" onclick="selectProfile('${p.id}')">
-      <div style="font-size:24px">${p.flagEmoji}</div>
+    return `<div class="white-item ${isSel ? 'selected' : ''}" onclick="selectProfile('${escapeHtml(p.id)}')">
+      <div style="font-size:24px">${escapeHtml(p.flagEmoji)}</div>
       <div style="flex:1;overflow:hidden">
-        <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${p.displayName}</div>
-        <div style="font-size:11px;color:#475569;margin-top:3px"><strong>${p.transportTag}</strong> · ${p.serverAddress}:${p.serverPort}</div>
+        <div style="font-weight:800;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(p.displayName)}</div>
+        <div style="font-size:11px;color:#475569;margin-top:3px"><strong>${escapeHtml(p.transportTag)}</strong> · ${escapeHtml(p.serverAddress)}:${escapeHtml(p.serverPort)}</div>
       </div>
       <span class="ping-tag ${pCls}">${formatPing(ms)}</span>
-      <button onclick="event.stopPropagation();deleteProfile('${p.id}')" style="border:none;background:transparent;cursor:pointer;font-size:15px" title="حذف">🗑️</button>
+      <button onclick="event.stopPropagation();deleteProfile('${escapeHtml(p.id)}')" style="border:none;background:transparent;cursor:pointer;font-size:15px" title="${escapeHtml(t('delete', 'حذف'))}">🗑️</button>
+    </div>`;
+  }).join('');
+}
+
+function splitRuleList(value) {
+  return (value || '').split(',').map(v => v.trim()).filter(Boolean);
+}
+
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function formatBytes(bytes) {
+  const value = Number(bytes) || 0;
+  if (value <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let index = 0;
+  let scaled = value;
+  while (scaled >= 1024 && index < units.length - 1) {
+    scaled /= 1024;
+    index += 1;
+  }
+  return scaled.toFixed(index === 0 ? 0 : 1) + ' ' + units[index];
+}
+
+function formatExpiry(expireUnix) {
+  if (!expireUnix) return t('noExpiry', 'بدون تاریخ انقضا');
+  const now = Math.floor(Date.now() / 1000);
+  if (expireUnix <= now) return t('expired', 'منقضی شده');
+  const lang = currentLang();
+  const locale = lang === 'fa' ? 'fa-IR' : (lang === 'ru' ? 'ru-RU' : (lang === 'zh' ? 'zh-CN' : 'en-US'));
+  try {
+    return new Date(expireUnix * 1000).toLocaleDateString(locale);
+  } catch (err) {
+    return new Date(expireUnix * 1000).toISOString().slice(0, 10);
+  }
+}
+
+function findSubscriptionForActiveProfile() {
+  if (!appState) return null;
+  const active = (appState.profiles || []).find(p => p.id === appState.activeProfileId);
+  if (!active) return null;
+  const subID = active.extraParams && active.extraParams.subscriptionId;
+  if (!subID) return null;
+  return (appState.subscriptions || []).find(s => s.id === subID) || null;
+}
+
+function renderSubscriptionInfo() {
+  const card = document.getElementById('subInfoCard');
+  const subscription = findSubscriptionForActiveProfile();
+  if (!subscription) {
+    card.style.display = 'none';
+    return;
+  }
+  card.style.display = 'block';
+  document.getElementById('subInfoTitle').textContent = subscription.subscriberName || subscription.name || t('subscription', 'اطلاعات اشتراک');
+  const used = (subscription.uploadBytes || 0) + (subscription.downloadBytes || 0);
+  const total = subscription.totalBytes || 0;
+  if (total > 0) {
+    const percent = Math.min(100, Math.round((used / total) * 100));
+    document.getElementById('subInfoUsage').textContent = t('usage', 'مصرف: ') +
+      formatBytes(used) + ' / ' + formatBytes(total) + ' (' + percent + '%)';
+  } else {
+    document.getElementById('subInfoUsage').textContent = t('usage', 'مصرف: ') + formatBytes(used);
+  }
+  document.getElementById('subInfoExpire').textContent = t('expires', 'انقضا: ') + formatExpiry(subscription.expireUnix);
+  const badge = document.getElementById('subInfoBadge');
+  const expired = subscription.expireUnix > 0 && subscription.expireUnix <= Math.floor(Date.now() / 1000);
+  badge.textContent = expired ? t('expiredBadge', 'منقضی') : t('activeBadge', 'فعال');
+  badge.style.background = expired ? 'rgba(239,68,68,0.2)' : 'rgba(74,222,128,0.2)';
+  badge.style.color = expired ? '#FCA5A5' : 'var(--green)';
+  badge.style.borderColor = expired ? 'rgba(239,68,68,0.5)' : 'rgba(74,222,128,0.5)';
+}
+
+function renderSubscriptions() {
+  const container = document.getElementById('subscriptionsList');
+  const subscriptions = appState ? (appState.subscriptions || []) : [];
+  if (subscriptions.length === 0) {
+    container.innerHTML = '<div style="opacity:0.7;padding:8px 0">' + escapeHtml(t('noSubs', 'هنوز اشتراکی ذخیره نشده است.')) + '</div>';
+    return;
+  }
+  container.innerHTML = subscriptions.map(s => {
+    const used = (s.uploadBytes || 0) + (s.downloadBytes || 0);
+    const total = s.totalBytes || 0;
+    const usage = total > 0 ? formatBytes(used) + ' / ' + formatBytes(total) : formatBytes(used);
+    return `<div class="sub-row">
+      <div style="flex:1;overflow:hidden">
+        <div style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(s.name || s.subscriberName || s.id)}</div>
+        <div class="sub-meta">${escapeHtml(usage)} · ${escapeHtml(formatExpiry(s.expireUnix))}</div>
+        <div class="sub-meta">${escapeHtml(s.lastStatusMessage || '')}</div>
+      </div>
+      <button onclick="deleteSubscription('${escapeHtml(s.id)}')" style="border:none;background:transparent;cursor:pointer;font-size:15px" title="${escapeHtml(t('deleteSub', 'حذف اشتراک'))}">🗑️</button>
     </div>`;
   }).join('');
 }
@@ -479,10 +956,10 @@ async function enableSmartMode() {
 
 async function pingAll() {
   const btn = document.getElementById('btnPingAll');
-  btn.textContent = '⏳ در حال تست پینگ...';
+  btn.textContent = t('pinging', '⏳ در حال تست پینگ...');
   const res = await fetch('/api/ping-all', {method:'POST'});
   appState = await res.json();
-  btn.textContent = '⚡ تست پینگ همه';
+  btn.textContent = t('pingAllBtn', '⚡ تست پینگ همه');
   renderAll();
 }
 
@@ -504,12 +981,12 @@ async function submitImport() {
   const input = document.getElementById('importInput').value.trim();
   if (!input) return;
   const btn = document.getElementById('btnSubmitImport');
-  btn.textContent = 'در حال دریافت...';
+  btn.textContent = t('fetching', 'در حال دریافت...');
   const res = await fetch('/api/import', {method:'POST', body:JSON.stringify({input})});
   const data = await res.json();
-  btn.textContent = 'افزودن سرورها';
+  btn.textContent = t('addServers', 'افزودن سرورها');
   if (!res.ok) {
-    document.getElementById('importErr').textContent = data.error || 'خطا در افزودن اشتراک';
+    document.getElementById('importErr').textContent = data.error || t('importError', 'خطا در افزودن اشتراک');
     return;
   }
   appState = data;
@@ -545,10 +1022,33 @@ async function saveRouting() {
     bypassLan: document.getElementById('chkLan').checked,
     enableTrafficSniffing: document.getElementById('chkSniff').checked,
     enableMux: document.getElementById('chkMux').checked,
+    enableIpv6: document.getElementById('chkIpv6').checked,
+    verifyConnection: document.getElementById('chkVerify').checked,
+    useTunMode: document.getElementById('chkTun').checked,
+    customDirectDomains: splitRuleList(document.getElementById('txtCustomDomains').value),
+    customDirectCidrs: splitRuleList(document.getElementById('txtCustomCidrs').value),
     remoteDnsServer: document.getElementById('selRemoteDns').value,
     directDnsServer: document.getElementById('selDirectDns').value
   };
   const res = await fetch('/api/settings', {method:'POST', body:JSON.stringify({routingOptions})});
+  appState = await res.json();
+  renderAll();
+}
+
+function saveCustomRules() {
+  saveRouting();
+}
+
+async function resetSettings() {
+  if (!confirm(t('confirmReset', 'تنظیمات به حالت پیش‌فرض بازگردانده شود؟ پروفایل‌ها و اشتراک‌ها حفظ می‌شوند.'))) return;
+  const res = await fetch('/api/settings', {method:'POST', body:JSON.stringify({resetSettings:true})});
+  appState = await res.json();
+  renderAll();
+}
+
+async function deleteSubscription(id) {
+  if (!confirm(t('confirmDeleteSub', 'این اشتراک و پروفایل‌های مربوط به آن حذف شوند؟'))) return;
+  const res = await fetch('/api/settings', {method:'POST', body:JSON.stringify({deleteSubscription:id})});
   appState = await res.json();
   renderAll();
 }

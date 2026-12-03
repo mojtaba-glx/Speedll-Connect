@@ -288,8 +288,8 @@ void main() {
       AppVersion.fullVersion,
       equals('${AppVersion.versionName} (Build ${AppVersion.buildNumber})'),
     );
-    expect(AppVersion.versionName, equals('1.13.0'));
-    expect(AppVersion.buildNumber, equals(21));
+    expect(AppVersion.versionName, equals('1.13.1'));
+    expect(AppVersion.buildNumber, equals(22));
 
     final winAdapter = WindowsVpnEngineAdapter(useTunAdapter: true);
     final desktopConfig =
@@ -300,7 +300,10 @@ void main() {
     expect(mixedInbound['listen_port'], equals(34567));
     expect(mixedInbound.containsKey('set_system_proxy'), isFalse);
     final tunInbound = inbounds.last as Map;
-    expect(tunInbound['inet6_address'], isNotNull);
+    final tunAddresses = tunInbound['address'] as List;
+    expect(tunAddresses, contains('172.19.0.1/30'));
+    expect(tunAddresses, contains('fdfe:dcba:9876::1/126'));
+    expect(tunInbound.containsKey('inet6_address'), isFalse);
     expect(tunInbound['strict_route'], isTrue);
   });
 
@@ -381,8 +384,8 @@ void main() {
     // Now srv-1 goes down (-1 timeout) for 2 consecutive health checks -> auto-failover to srv-2
     s1Latency = -1;
     await controller.checkSmartConnectionHealth();
-    expect(
-        container.read(connectionControllerProvider).activeProfile?.id, 'srv-1');
+    expect(container.read(connectionControllerProvider).activeProfile?.id,
+        'srv-1');
     await controller.checkSmartConnectionHealth();
     state = container.read(connectionControllerProvider);
     expect(state.activeProfile?.id, equals('srv-2'));

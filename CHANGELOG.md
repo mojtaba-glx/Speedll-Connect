@@ -2,6 +2,44 @@
 
 All notable changes to Speedll Connect will be documented here.
 
+## [1.13.1] - 2026-12-03
+
+- **Windows System Proxy Fix (TUN off):**
+  - Notify WinINET via `InternetSetOptionW` (`INTERNET_OPTION_SETTINGS_CHANGED` + `INTERNET_OPTION_REFRESH`) after changing `ProxyEnable`/`ProxyServer`, so already-running Edge/Chrome instances reload the proxy instead of keeping the old configuration and leaking traffic outside the tunnel.
+  - Set a safe `ProxyOverride` (`localhost;127.*;<local>`) while connected and restore the previous values on disconnect. Registry write failures are now logged to stderr instead of being silently ignored.
+- **XHTTP Configs:**
+  - Reject `xhttp`/`splithttp` transports with `ERR-XHTTP-UNSUPPORTED` in both the Go host and the shared Dart `ProfileValidator`, because sing-box v1.14.4 does not support Xray's XHTTP transport. The UI now shows a clear compatibility message instead of silently building a WS/TCP config that cannot connect.
+- **Host UI Localization:**
+  - Completed host UI localization for English, Russian and Simplified Chinese (in addition to Persian), including static labels, dynamic status text, subscription usage/expiry, dialogs, and theme labels.
+  - Added Russian and Chinese language buttons to the host UI and switched text direction automatically (`rtl` for Persian, `ltr` for the others).
+- **Windows Installer:**
+  - Added `installer/SpeedllConnect.iss` for Inno Setup 6: installs under Program Files, bundles the Flutter app with `bin/sing-box.exe`, `libcronet.dll`, and `wintun.dll`, creates Start Menu/desktop shortcuts and an uninstaller.
+  - `scripts/build_windows.ps1` and the Windows CI workflow now build `dist/Speedll-Connect-Setup-v1.13.1.exe` when Inno Setup is available.
+- **Version:**
+  - Bumped app/host version metadata to `1.13.1 (Build 22)`.
+
+## [1.13.0] - 2026-12-02
+
+- **Critical sing-box v1.14.4 Compatibility Fixes (Windows):**
+  - Rebuilt the Go host configuration generator for the new DNS server formats (`type: tcp/udp/local`), route actions (`sniff`, `hijack-dns`), `default_domain_resolver`, and removal of legacy `block`/`dns` outbounds. The previous host config was rejected by `sing-box check` with `legacy DNS server formats are deprecated in sing-box 1.12.0 and removed in sing-box 1.14.0`.
+  - Replaced removed Flutter Windows TUN fields `inet4_address`/`inet6_address` with the `address` array (sing-box 1.12+), which previously failed with `legacy tun address fields are deprecated ... removed in sing-box 1.12.0`.
+  - Normalized single Hysteria2 ports to `443:443` (`bad port range: 443`) and omit `udp_relay_mode` when `udp_over_stream` is enabled (`udp_over_stream is conflict with udp_relay_mode`) in both Go and Dart converters.
+- **Windows Go Host Parity (`platform/windows/host`):**
+  - Added sing-box v1.14 config generation for `VLESS` (TLS/Reality/Vision), `VMess`, `Trojan`, `Shadowsocks`, `Hysteria2`, `Hysteria`, `TUIC`, `AnyTLS`, and `WireGuard` endpoints, including mux, IPv6 strategy, custom direct domains/CIDRs, and TUN with an `address` array.
+  - Added pre-connect tunnel verification through the local mixed inbound (`ERR-TUNNEL-VERIFY`), TUN elevation checks (`ERR-TUN-ADMIN`), DPAPI-encrypted state (`SPWSTATE1`), subscription quota/expiry parsing (`Subscription-Userinfo`, `Profile-Title`), subscription deletion, settings reset, and UI controls for TUN/IPv6/verification/custom rules/subscription usage.
+  - Fixed host UI version metadata to `1.13.0 (Build 21)` and escaped subscription/profile text rendered into HTML.
+  - Fixed the Go host exiting as soon as Edge/Chrome handed off the `--app` URL to an existing process, which caused the browser tab to show `ERR_CONNECTION_REFUSED`; the local server now stays alive while the UI window is open.
+- **Flutter Windows Desktop UX:**
+  - Added desktop TUN mode storage/provider/settings tile with a reconnect hint, restored the IPv6 toggle, gated Android-only settings and QR scanning on desktop, and added Windows `.exe`/ZIP asset selection to the update checker.
+  - Added adapter tests for TUN `address` output, deprecated sniff-field removal, and tunnel verification success/failure; fixed the outdated TUN assertion in `widget_test.dart`.
+- **Packaging & CI:**
+  - Updated `scripts/build_windows.ps1` and `.github/workflows/build-windows.yml` to build the Flutter GUI and Go host, verify pinned sing-box v1.14.4 and Wintun 0.14.1 archives, bundle `wintun.dll`, and emit `SHA256SUMS.txt` plus a portable ZIP.
+  - Added a locally produced host-only bundle at `release-test/Speedll-Connect-Windows-Host-v1.13.0.zip` (Go host + pinned core + Wintun). The Flutter Windows release still requires a Windows build host.
+- **Verification:**
+  - `SINGBOX_BIN=... go test ./... -count=1` passes, including `sing-box check` for all supported protocols and routing variants.
+  - `flutter analyze` and `dart analyze` are clean; `flutter test` passes 46 tests; `dart test` in `packages/speedll_subscription` passes 66 tests.
+  - **Not validated here:** real Windows TUN/system-proxy/DPAPI behavior and `flutter build windows` (Linux host limitation). These remain Windows-host release checks.
+
 ## [1.11.0] - 2026-11-13
 
 - **Mobile Data & Screen-Off / Background Restriction Sleep Recovery (HyperOS/MIUI & Samsung OneUI):**

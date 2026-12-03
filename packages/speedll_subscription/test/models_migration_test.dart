@@ -73,5 +73,22 @@ void main() {
       final validResult = validator.validate(validProfile);
       expect(validResult.isValid, isTrue);
     });
+
+    test('ProfileValidator rejects XHTTP transport for sing-box', () {
+      const validator = ProfileValidator();
+      const xhttpProfile = ServerProfile(
+        id: 'srv-xhttp',
+        displayName: 'XHTTP',
+        protocol: 'vless',
+        source: ProfileSource.subscription,
+        serverAddress: '198.51.100.20',
+        serverPort: 443,
+        extraParams: <String, dynamic>{'type': 'xhttp'},
+      );
+
+      final result = validator.validate(xhttpProfile);
+      expect(result.isValid, isFalse);
+      expect(result.errors.join(' '), contains('ERR-XHTTP-UNSUPPORTED'));
+    });
   });
 }

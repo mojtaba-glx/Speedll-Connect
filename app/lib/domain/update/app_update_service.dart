@@ -52,12 +52,15 @@ final appUpdateServiceProvider = Provider<AppUpdateService>((ref) {
 class AppUpdateService {
   const AppUpdateService({
     UpdateHttpFetcher? httpGet,
-  }) : _httpGet = httpGet;
+    bool? preferWindowsAssets,
+  })  : _httpGet = httpGet,
+        _preferWindowsAssets = preferWindowsAssets;
 
   static const String latestReleaseApiUrl =
       'https://api.github.com/repos/mojtaba-glx/Speedll-Connect/releases/latest';
 
   final UpdateHttpFetcher? _httpGet;
+  final bool? _preferWindowsAssets;
 
   /// Normalizes strings like `v1.11.0-beta+19` into integer semantic components.
   static List<int> parseVersionParts(String raw) {
@@ -143,7 +146,12 @@ class AppUpdateService {
             decoded['html_url'] as String? ?? '',
           )?.toString() ??
           AppVersion.releasesUrl;
-      final downloadUrl = _pickSafeApkDownloadUrl(decoded['assets']) ?? safeHtmlUrl;
+      final preferWindows = _preferWindowsAssets ?? Platform.isWindows;
+      final downloadUrl = _pickSafeDownloadUrl(
+            decoded['assets'],
+            preferWindows: preferWindows,
+          ) ??
+          safeHtmlUrl;
       final notes = (decoded['body'] as String?)?.trim();
       final publishedAt = DateTime.tryParse(
         (decoded['published_at'] as String? ?? '').trim(),
@@ -178,25 +186,48 @@ class AppUpdateService {
     }
   }
 
-  static String? _pickSafeApkDownloadUrl(dynamic rawAssets) {
+  static String? _pickSafeDownloadUrl(
+    dynamic rawAssets, {
+    required bool preferWindows,
+  }) {
     if (rawAssets is! List) return null;
+    String? windowsExe;
+    String? windowsZip;
+    String? fallbackZip;
     String? universalApk;
     String? firstApk;
     for (final item in rawAssets) {
       if (item is! Map) continue;
       final name = (item['name'] as String? ?? '').trim().toLowerCase();
       final url = (item['browser_download_url'] as String? ?? '').trim();
-      if (!name.endsWith('.apk')) continue;
       final uri = PlatformAppLinkService.parseSafeHttpsUri(url);
       if (uri == null) continue;
       final host = uri.host.toLowerCase();
       if (host != 'github.com' && !host.endsWith('.githubusercontent.com')) {
         continue;
       }
+      if (preferWindows) {
+        if (name.endsWith('.exe')) {
+          windowsExe ??= uri.toString();
+        } else if (name.endsWith('.zip')) {
+          if (name.contains('windows') || name.contains('win')) {
+            windowsZip ??= uri.toString();
+          } else {
+            fallbackZip ??= uri.toString();
+          }
+        }
+        continue;
+      }
+      if (!name.endsWith('.apk')) continue;
       firstApk ??= uri.toString();
-      if (!name.contains('armeabi') && !name.contains('arm64') && !name.contains('x86')) {
+      if (!name.contains('armeabi') &&
+          !name.contains('arm64') &&
+          !name.contains('x86')) {
         universalApk ??= uri.toString();
       }
+    }
+    if (preferWindows) {
+      return windowsExe ?? windowsZip ?? fallbackZip;
     }
     return universalApk ?? firstApk;
   }
@@ -207,9 +238,8 @@ class AppUpdateService {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10);
     try {
-      final request = await client
-          .getUrl(uri)
-          .timeout(const Duration(seconds: 10));
+      final request =
+          await client.getUrl(uri).timeout(const Duration(seconds: 10));
       request.headers.set(
         HttpHeaders.acceptHeader,
         'application/vnd.github+json',
@@ -218,7 +248,8 @@ class AppUpdateService {
         HttpHeaders.userAgentHeader,
         'Speedll-Connect/${AppVersion.versionName}',
       );
-      final response = await request.close().timeout(const Duration(seconds: 10));
+      final response =
+          await request.close().timeout(const Duration(seconds: 10));
       final body = await utf8
           .decodeStream(response)
           .timeout(const Duration(seconds: 10));

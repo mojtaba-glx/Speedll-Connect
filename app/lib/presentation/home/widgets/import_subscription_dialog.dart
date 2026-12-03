@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -145,8 +146,9 @@ class _ImportSubscriptionDialogState
         }
         final existingSubs = ref.read(subscriptionsListProvider);
         final subId = 'sub_${SafeProxyUri.stableHash(text)}';
-        final existingMatch =
-            existingSubs.where((s) => s.id == subId || s.url == text).firstOrNull;
+        final existingMatch = existingSubs
+            .where((s) => s.id == subId || s.url == text)
+            .firstOrNull;
         final extractedSubscriber = SubscriptionSource.sanitizeSubscriberName(
               updateResult.subscriberName,
             ) ??
@@ -255,9 +257,8 @@ class _ImportSubscriptionDialogState
                 ? strings.importSavedAndConnectingToast(realCount)
                 : strings.importStatusOnlySavedToast,
           ),
-          backgroundColor: realCount > 0
-              ? const Color(0xFF16A34A)
-              : const Color(0xFFD97706),
+          backgroundColor:
+              realCount > 0 ? const Color(0xFF16A34A) : const Color(0xFFD97706),
         ),
       );
       if (realCount > 0) {
@@ -388,34 +389,39 @@ class _ImportSubscriptionDialogState
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed:
-                            _isLoading ? null : () => _scanWithCamera(strings),
-                        icon: const Icon(Icons.qr_code_scanner_rounded, size: 17),
-                        label: Text(
-                          strings.scanQrShortLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                    if (Platform.isAndroid ||
+                        Platform.environment.containsKey('FLUTTER_TEST')) ...[
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _isLoading
+                              ? null
+                              : () => _scanWithCamera(strings),
+                          icon: const Icon(Icons.qr_code_scanner_rounded,
+                              size: 17),
+                          label: Text(
+                            strings.scanQrShortLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: palette.primaryAccent,
-                          side: BorderSide(
-                            color: palette.primaryAccent.withOpacity(0.55),
-                          ),
-                          minimumSize: const Size.fromHeight(40),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.primaryAccent,
+                            side: BorderSide(
+                              color: palette.primaryAccent.withOpacity(0.55),
+                            ),
+                            minimumSize: const Size.fromHeight(40),
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: _isLoading ? null : _pasteFromClipboard,

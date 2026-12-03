@@ -48,6 +48,11 @@ type SubscriptionSource struct {
 	Name              string `json:"name"`
 	URL               string `json:"url"`
 	LastStatusMessage string `json:"lastStatusMessage"`
+	UploadBytes       int64  `json:"uploadBytes"`
+	DownloadBytes     int64  `json:"downloadBytes"`
+	TotalBytes        int64  `json:"totalBytes"`
+	ExpireUnix        int64  `json:"expireUnix"`
+	SubscriberName    string `json:"subscriberName"`
 }
 
 type RoutingOptions struct {
@@ -60,6 +65,9 @@ type RoutingOptions struct {
 	EnableTrafficSniffing bool     `json:"enableTrafficSniffing"`
 	EnableMux             bool     `json:"enableMux"`
 	UseTunMode            bool     `json:"useTunMode"`
+	EnableIpv6            bool     `json:"enableIpv6"`
+	VerifyConnection      bool     `json:"verifyConnection"`
+	VerifyUrl             string   `json:"verifyUrl"`
 }
 
 type AppState struct {
@@ -79,6 +87,8 @@ type AppState struct {
 	AppVersion         string               `json:"appVersion"`
 	CoreVersion        string               `json:"coreVersion"`
 	MixedPort          int                  `json:"mixedPort"`
+	Verified           bool                 `json:"verified"`
+	LastVerifiedUnix   int64                `json:"lastVerifiedUnix"`
 }
 
 var (
@@ -100,6 +110,8 @@ type proxySnapshot struct {
 	serverPresent     bool
 	autoConfig        string
 	autoConfigPresent bool
+	override          string
+	overridePresent   bool
 }
 
 func initDefaultState() {
@@ -113,35 +125,30 @@ func initDefaultState() {
 	storagePath = filepath.Join(dir, "desktop_state_v1.json")
 
 	state = AppState{
-		Phase:         "disconnected",
-		IsSmartMode:   false,
-		Language:      "fa",
-		ThemePreset:   "royalPurple",
-		LivePingMs:    0,
-		ProfilePings:  make(map[string]int),
-		PingHistory:   []int{},
-		Profiles:      []ServerProfile{},
-		Subscriptions: []SubscriptionSource{},
-		RoutingOptions: RoutingOptions{
-			BypassLan:             true,
-			BypassIranDomains:     true,
-			CustomDirectDomains:   []string{},
-			CustomDirectCidrs:     []string{},
-			RemoteDnsServer:       "1.1.1.1",
-			DirectDnsServer:       "8.8.8.8",
-			EnableTrafficSniffing: true,
-			EnableMux:             false,
-			UseTunMode:            false,
-		},
-		AppVersion:  "1.4.0 (Build 9)",
-		CoreVersion: "sing-box v1.14.4",
-		MixedPort:   2080,
+		Phase:          "disconnected",
+		IsSmartMode:    false,
+		Language:       "fa",
+		ThemePreset:    "royalPurple",
+		LivePingMs:     0,
+		ProfilePings:   make(map[string]int),
+		PingHistory:    []int{},
+		Profiles:       []ServerProfile{},
+		Subscriptions:  []SubscriptionSource{},
+		RoutingOptions: defaultRoutingOptions(),
+		AppVersion:     "1.13.1 (Build 22)",
+		CoreVersion:    "sing-box v1.14.4",
+		MixedPort:      2080,
 	}
 
 	raw, err := os.ReadFile(storagePath)
 	if err == nil && len(raw) > 0 {
+		plain, encrypted, decodeErr := decodeStateFile(raw)
+		if decodeErr != nil {
+			fmt.Fprintf(os.Stderr, "Speedll: state decryption failed: %v\n", decodeErr)
+			return
+		}
 		var loaded AppState
-		if json.Unmarshal(raw, &loaded) == nil {
+		if json.Unmarshal(plain, &loaded) == nil {
 			loaded.Phase = "disconnected"
 			loaded.ConnectedSinceUnix = 0
 			loaded.ErrorMessage = ""
@@ -157,17 +164,52 @@ func initDefaultState() {
 			if loaded.MixedPort <= 0 || loaded.MixedPort > 65535 {
 				loaded.MixedPort = 2080
 			}
-			loaded.AppVersion = "1.4.0 (Build 9)"
+			if loaded.RoutingOptions.VerifyUrl == "" {
+				loaded.RoutingOptions.VerifyUrl = defaultVerifyURL
+				loaded.RoutingOptions.VerifyConnection = true
+				loaded.RoutingOptions.EnableIpv6 = true
+			}
+			loaded.Verified = false
+			loaded.LastVerifiedUnix = 0
+			loaded.AppVersion = "1.13.1 (Build 22)"
 			loaded.CoreVersion = "sing-box v1.14.4"
 			state = loaded
+			if !encrypted && runtime.GOOS == "windows" {
+				saveStateLocked()
+			}
 		}
+	}
+}
+
+func defaultRoutingOptions() RoutingOptions {
+	return RoutingOptions{
+		BypassLan:             true,
+		BypassIranDomains:     true,
+		CustomDirectDomains:   []string{},
+		CustomDirectCidrs:     []string{},
+		RemoteDnsServer:       "1.1.1.1",
+		DirectDnsServer:       "8.8.8.8",
+		EnableTrafficSniffing: true,
+		EnableMux:             false,
+		UseTunMode:            false,
+		EnableIpv6:            true,
+		VerifyConnection:      true,
+		VerifyUrl:             defaultVerifyURL,
 	}
 }
 
 func saveStateLocked() {
 	raw, err := json.MarshalIndent(state, "", "  ")
-	if err == nil && storagePath != "" {
-		_ = os.WriteFile(storagePath, raw, 0600)
+	if err != nil || storagePath == "" {
+		return
+	}
+	encoded, err := encodeStateFile(raw)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Speedll: state encryption failed: %v\n", err)
+		return
+	}
+	if err := os.WriteFile(storagePath, encoded, 0600); err != nil {
+		fmt.Fprintf(os.Stderr, "Speedll: state write failed: %v\n", err)
 	}
 }
 
@@ -242,6 +284,14 @@ func parseSingleURI(rawLine string) (*ServerProfile, bool) {
 		return nil, false
 	}
 	lower := strings.ToLower(line)
+	if strings.HasPrefix(lower, "wireguard://") || strings.HasPrefix(lower, "wg://") {
+		return parseWireguardURI(line)
+	}
+	if strings.HasPrefix(lower, "ss://") {
+		if profile, ok := parseShadowsocksLegacy(line); ok {
+			return profile, true
+		}
+	}
 
 	// VMess base64 JSON
 	if strings.HasPrefix(lower, "vmess://") && !strings.Contains(line, "@") {
@@ -314,6 +364,12 @@ func parseSingleURI(rawLine string) (*ServerProfile, bool) {
 		proto = "trojan"
 	case strings.HasPrefix(lower, "hysteria2://"), strings.HasPrefix(lower, "hy2://"):
 		proto = "hysteria2"
+	case strings.HasPrefix(lower, "hysteria://"):
+		proto = "hysteria"
+	case strings.HasPrefix(lower, "tuic://"):
+		proto = "tuic"
+	case strings.HasPrefix(lower, "anytls://"):
+		proto = "anytls"
 	case strings.HasPrefix(lower, "ss://"):
 		proto = "shadowsocks"
 	default:
@@ -345,9 +401,19 @@ func parseSingleURI(rawLine string) (*ServerProfile, bool) {
 		remark = host
 	}
 
-	userInfo := u.User.Username()
-	if unescaped, err := url.QueryUnescape(userInfo); err == nil && unescaped != "" {
-		userInfo = unescaped
+	userName := u.User.Username()
+	if unescaped, err := url.QueryUnescape(userName); err == nil {
+		userName = unescaped
+	}
+	userPassword, hasUserPassword := u.User.Password()
+	if hasUserPassword {
+		if unescaped, err := url.QueryUnescape(userPassword); err == nil {
+			userPassword = unescaped
+		}
+	}
+	userInfo := userName
+	if hasUserPassword {
+		userInfo = userName + ":" + userPassword
 	}
 
 	q := u.Query()
@@ -360,30 +426,76 @@ func parseSingleURI(rawLine string) (*ServerProfile, bool) {
 
 	switch proto {
 	case "vless":
-		extra["uuid"] = userInfo
+		extra["uuid"] = userName
 	case "trojan":
-		extra["password"] = userInfo
+		extra["password"] = userName
 		if _, ok := extra["security"]; !ok {
 			extra["security"] = "tls"
 		}
 	case "hysteria2":
-		extra["auth"] = userInfo
+		if userName != "" {
+			extra["auth"] = userName
+		}
+		extra["security"] = "tls"
+	case "hysteria":
+		if userName != "" {
+			extra["auth"] = userName
+		}
+		if _, ok := extra["sni"]; !ok {
+			if peer := q.Get("peer"); peer != "" {
+				extra["sni"] = peer
+			}
+		}
+		extra["security"] = "tls"
+	case "tuic":
+		extra["uuid"] = userName
+		if hasUserPassword {
+			extra["password"] = userPassword
+		}
+		if _, ok := extra["sni"]; !ok {
+			if peer := q.Get("peer"); peer != "" {
+				extra["sni"] = peer
+			}
+		}
+		if _, ok := extra["alpn"]; !ok {
+			extra["alpn"] = "h3"
+		}
+		extra["security"] = "tls"
+	case "anytls":
+		extra["password"] = userName
+		if hasUserPassword && userPassword != "" {
+			extra["password"] = userPassword
+		}
+		if _, ok := extra["sni"]; !ok {
+			if peer := q.Get("peer"); peer != "" {
+				extra["sni"] = peer
+			}
+		}
 		extra["security"] = "tls"
 	case "shadowsocks":
-		decodedUser := userInfo
-		if !strings.Contains(decodedUser, ":") {
-			b64 := strings.ReplaceAll(strings.ReplaceAll(decodedUser, "-", "+"), "_", "/")
-			if rem := len(b64) % 4; rem != 0 {
-				b64 += strings.Repeat("=", 4-rem)
+		if hasUserPassword {
+			extra["method"] = userName
+			extra["password"] = userPassword
+		} else {
+			decodedUser := userName
+			if !strings.Contains(decodedUser, ":") {
+				if raw, err := decodeBase64Flexible(decodedUser); err == nil {
+					decodedUser = string(raw)
+				}
 			}
-			if raw, err := base64.StdEncoding.DecodeString(b64); err == nil {
-				decodedUser = string(raw)
+			if colon := strings.Index(decodedUser, ":"); colon > 0 {
+				extra["method"] = decodedUser[:colon]
+				extra["password"] = decodedUser[colon+1:]
 			}
 		}
-		if colon := strings.Index(decodedUser, ":"); colon > 0 {
-			extra["method"] = decodedUser[:colon]
-			extra["password"] = decodedUser[colon+1:]
+	}
+	if _, ok := extra["sni"]; !ok {
+		if peer := q.Get("peer"); peer != "" {
+			extra["sni"] = peer
 		}
+	}
+	if obfsPassword := q.Get("obfs-password"); obfsPassword != "" {
+		extra["obfsPassword"] = obfsPassword
 	}
 
 	cc, emoji, fa, en := resolveCountry(remark, host)
@@ -408,6 +520,9 @@ func parseSubscriptionPayload(payload string) []ServerProfile {
 	trimmed := strings.TrimSpace(payload)
 	if trimmed == "" {
 		return nil
+	}
+	if profile, ok := parseWireguardINI(trimmed); ok {
+		return []ServerProfile{*profile}
 	}
 
 	// Try direct multiline first
@@ -533,230 +648,6 @@ func pickBestProfileLocked() *ServerProfile {
 	return best
 }
 
-func buildSingboxConfig(p ServerProfile, r RoutingOptions, listenPort int) map[string]interface{} {
-	outbound := map[string]interface{}{
-		"tag":         "proxy",
-		"type":        p.Protocol,
-		"server":      p.ServerAddress,
-		"server_port": p.ServerPort,
-	}
-
-	strExtra := func(k string) string {
-		if v, ok := p.Extra[k]; ok && v != nil {
-			s := fmt.Sprintf("%v", v)
-			if s != "<nil>" {
-				return strings.TrimSpace(s)
-			}
-		}
-		return ""
-	}
-
-	switch p.Protocol {
-	case "vless":
-		outbound["uuid"] = strExtra("uuid")
-		if flow := strExtra("flow"); flow != "" {
-			outbound["flow"] = flow
-		}
-	case "vmess":
-		outbound["uuid"] = strExtra("uuid")
-		outbound["security"] = "auto"
-	case "trojan":
-		outbound["password"] = strExtra("password")
-	case "shadowsocks":
-		method := strExtra("method")
-		if method == "" {
-			method = "2022-blake3-aes-128-gcm"
-		}
-		outbound["method"] = method
-		outbound["password"] = strExtra("password")
-	case "hysteria2":
-		outbound["password"] = strExtra("auth")
-	}
-
-	sec := strings.ToLower(strExtra("security"))
-	sni := strExtra("sni")
-	if sni == "" {
-		sni = strExtra("host")
-	}
-	if sni == "" {
-		sni = p.ServerAddress
-	}
-
-	if sec == "tls" || sec == "reality" || p.Protocol == "trojan" || p.Protocol == "hysteria2" {
-		tlsMap := map[string]interface{}{
-			"enabled":     true,
-			"server_name": sni,
-			"insecure":    strExtra("allowInsecure") == "1" || strExtra("insecure") == "1",
-		}
-		if fp := strExtra("fp"); fp != "" {
-			tlsMap["utls"] = map[string]interface{}{
-				"enabled":     true,
-				"fingerprint": fp,
-			}
-		}
-		if sec == "reality" {
-			tlsMap["reality"] = map[string]interface{}{
-				"enabled":    true,
-				"public_key": strExtra("pbk"),
-				"short_id":   strExtra("sid"),
-			}
-		}
-		outbound["tls"] = tlsMap
-	}
-
-	netType := strings.ToLower(strExtra("type"))
-	switch netType {
-	case "ws":
-		rawPath := strExtra("path")
-		if rawPath == "" {
-			rawPath = "/"
-		}
-		earlyData := 0
-		if qIdx := strings.Index(rawPath, "?"); qIdx >= 0 {
-			qPart := rawPath[qIdx+1:]
-			rawPath = rawPath[:qIdx]
-			if rawPath == "" {
-				rawPath = "/"
-			}
-			if parsedQ, err := url.ParseQuery(qPart); err == nil {
-				if edStr := parsedQ.Get("ed"); edStr != "" {
-					earlyData, _ = strconv.Atoi(edStr)
-				}
-			}
-		}
-		wsHost := strExtra("host")
-		if wsHost == "" {
-			wsHost = sni
-		}
-		tr := map[string]interface{}{
-			"type": "ws",
-			"path": rawPath,
-			"headers": map[string]interface{}{
-				"Host": wsHost,
-			},
-		}
-		if earlyData > 0 {
-			tr["max_early_data"] = earlyData
-			tr["early_data_header_name"] = "Sec-WebSocket-Protocol"
-		}
-		outbound["transport"] = tr
-	case "grpc":
-		outbound["transport"] = map[string]interface{}{
-			"type":         "grpc",
-			"service_name": strExtra("serviceName"),
-		}
-	case "http", "tcp":
-		if strings.ToLower(strExtra("headerType")) == "http" {
-			rawPath := strExtra("path")
-			if rawPath == "" {
-				rawPath = "/"
-			}
-			outbound["transport"] = map[string]interface{}{
-				"type": "http",
-				"path": rawPath,
-			}
-		}
-	}
-
-	if r.EnableMux && (p.Protocol == "vless" || p.Protocol == "vmess" || p.Protocol == "trojan") {
-		outbound["multiplex"] = map[string]interface{}{
-			"enabled":     true,
-			"protocol":    "h2mux",
-			"max_streams": 8,
-		}
-	}
-
-	inbounds := []map[string]interface{}{
-		{
-			"type":        "mixed",
-			"tag":         "mixed-in",
-			"listen":      "127.0.0.1",
-			"listen_port": listenPort,
-			"sniff":       r.EnableTrafficSniffing,
-		},
-	}
-	if r.UseTunMode {
-		inbounds = append(inbounds, map[string]interface{}{
-			"type":           "tun",
-			"tag":            "tun-in",
-			"interface_name": "SpeedllTun",
-			"inet4_address":  "172.19.0.1/30",
-			"inet6_address":  "fdfe:dcba:9876::1/126",
-			"mtu":            1400,
-			"auto_route":     true,
-			"strict_route":   true,
-			"stack":          "system",
-			"sniff":          r.EnableTrafficSniffing,
-		})
-	}
-
-	rules := []map[string]interface{}{
-		{"protocol": "dns", "outbound": "dns-out"},
-	}
-	if r.BypassLan {
-		rules = append(rules, map[string]interface{}{
-			"ip_is_private": true,
-			"outbound":      "direct",
-		})
-	}
-	if r.BypassIranDomains {
-		rules = append(rules, map[string]interface{}{
-			"domain_suffix": []string{".ir"},
-			"outbound":      "direct",
-		})
-	}
-	if len(r.CustomDirectDomains) > 0 {
-		rules = append(rules, map[string]interface{}{
-			"domain_suffix": r.CustomDirectDomains,
-			"outbound":      "direct",
-		})
-	}
-	if len(r.CustomDirectCidrs) > 0 {
-		rules = append(rules, map[string]interface{}{
-			"ip_cidr":  r.CustomDirectCidrs,
-			"outbound": "direct",
-		})
-	}
-
-	return map[string]interface{}{
-		"log": map[string]interface{}{
-			"level": "warn",
-		},
-		"dns": map[string]interface{}{
-			"servers": []map[string]interface{}{
-				{
-					"tag":     "dns-remote",
-					"address": "tcp://" + r.RemoteDnsServer,
-					"detour":  "proxy",
-				},
-				{
-					"tag":     "dns-direct",
-					"address": r.DirectDnsServer,
-					"detour":  "direct",
-				},
-			},
-			"rules": []map[string]interface{}{
-				{"outbound": "any", "server": "dns-direct"},
-				{"domain_suffix": []string{".ir"}, "server": "dns-direct"},
-			},
-			"final":    "dns-remote",
-			"strategy": "ipv4_only",
-		},
-		"inbounds": inbounds,
-		"outbounds": []map[string]interface{}{
-			outbound,
-			{"type": "direct", "tag": "direct"},
-			{"type": "dns", "tag": "dns-out"},
-			{"type": "block", "tag": "block"},
-		},
-		"route": map[string]interface{}{
-			"auto_detect_interface": true,
-			"rules":                 rules,
-			"final":                 "proxy",
-		},
-	}
-}
-
 func ensureSingboxBinary() (string, error) {
 	exePath, _ := os.Executable()
 	exeDir := filepath.Dir(exePath)
@@ -868,26 +759,33 @@ func queryRegValue(name string) (string, bool) {
 	return "", false
 }
 
-func setRegValue(name, valueType, value string) {
+func setRegValue(name, valueType, value string) error {
 	const regKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 	cmd := exec.Command("reg", "add", regKey, "/v", name, "/t", valueType, "/d", value, "/f")
 	configureHiddenProcess(cmd)
-	_ = cmd.Run()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("reg add %s failed: %w (%s)", name, err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
-func deleteRegValue(name string) {
+func deleteRegValue(name string) error {
 	const regKey = `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`
 	cmd := exec.Command("reg", "delete", regKey, "/v", name, "/f")
 	configureHiddenProcess(cmd)
-	_ = cmd.Run()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("reg delete %s failed: %w (%s)", name, err, strings.TrimSpace(string(out)))
+	}
+	return nil
 }
 
-func restoreRegValue(name, valueType, value string, present bool) {
+func restoreRegValue(name, valueType, value string, present bool) error {
 	if present {
-		setRegValue(name, valueType, value)
-		return
+		return setRegValue(name, valueType, value)
 	}
-	deleteRegValue(name)
+	return deleteRegValue(name)
 }
 
 func setWindowsSystemProxy(enable bool, port int) {
@@ -901,6 +799,7 @@ func setWindowsSystemProxy(enable bool, port int) {
 			enableValue, enablePresent := queryRegValue("ProxyEnable")
 			serverValue, serverPresent := queryRegValue("ProxyServer")
 			autoConfigValue, autoConfigPresent := queryRegValue("AutoConfigURL")
+			overrideValue, overridePresent := queryRegValue("ProxyOverride")
 			proxySaved = &proxySnapshot{
 				enable:            enableValue,
 				enablePresent:     enablePresent,
@@ -908,12 +807,25 @@ func setWindowsSystemProxy(enable bool, port int) {
 				serverPresent:     serverPresent,
 				autoConfig:        autoConfigValue,
 				autoConfigPresent: autoConfigPresent,
+				override:          overrideValue,
+				overridePresent:   overridePresent,
 			}
 			proxyManaged = true
 		}
-		deleteRegValue("AutoConfigURL")
-		setRegValue("ProxyServer", "REG_SZ", fmt.Sprintf("127.0.0.1:%d", port))
-		setRegValue("ProxyEnable", "REG_DWORD", "1")
+		_ = deleteRegValue("AutoConfigURL")
+		if err := setRegValue("ProxyServer", "REG_SZ", fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+			fmt.Fprintln(os.Stderr, "system proxy:", err)
+			return
+		}
+		if err := setRegValue("ProxyOverride", "REG_SZ", "localhost;127.*;<local>"); err != nil {
+			fmt.Fprintln(os.Stderr, "system proxy:", err)
+			return
+		}
+		if err := setRegValue("ProxyEnable", "REG_DWORD", "1"); err != nil {
+			fmt.Fprintln(os.Stderr, "system proxy:", err)
+			return
+		}
+		notifySystemProxyChanged()
 		return
 	}
 	if !proxyManaged {
@@ -923,12 +835,15 @@ func setWindowsSystemProxy(enable bool, port int) {
 	saved := proxySaved
 	proxySaved = nil
 	if saved == nil {
-		setRegValue("ProxyEnable", "REG_DWORD", "0")
+		_ = setRegValue("ProxyEnable", "REG_DWORD", "0")
+		notifySystemProxyChanged()
 		return
 	}
-	restoreRegValue("ProxyEnable", "REG_DWORD", saved.enable, saved.enablePresent)
-	restoreRegValue("ProxyServer", "REG_SZ", saved.server, saved.serverPresent)
-	restoreRegValue("AutoConfigURL", "REG_SZ", saved.autoConfig, saved.autoConfigPresent)
+	_ = restoreRegValue("ProxyEnable", "REG_DWORD", saved.enable, saved.enablePresent)
+	_ = restoreRegValue("ProxyServer", "REG_SZ", saved.server, saved.serverPresent)
+	_ = restoreRegValue("AutoConfigURL", "REG_SZ", saved.autoConfig, saved.autoConfigPresent)
+	_ = restoreRegValue("ProxyOverride", "REG_SZ", saved.override, saved.overridePresent)
+	notifySystemProxyChanged()
 }
 
 func findFreeLoopbackPort() (int, error) {
@@ -953,6 +868,8 @@ func stopTunnelLocked() {
 	}
 	state.Phase = "disconnected"
 	state.ConnectedSinceUnix = 0
+	state.Verified = false
+	state.LastVerifiedUnix = 0
 }
 
 func startTunnelWithActiveProfile() error {
@@ -1000,6 +917,21 @@ func startTunnelWithActiveProfile() error {
 	mu.Lock()
 	state.MixedPort = listenPort
 	mu.Unlock()
+
+	if routing.UseTunMode && runtime.GOOS == "windows" && !isRunningAsAdministrator() {
+		mu.Lock()
+		state.Phase = "failed"
+		state.ErrorMessage = "برای استفاده از حالت TUN در ویندوز، برنامه را با دسترسی Administrator اجرا کنید (ERR-TUN-ADMIN)."
+		mu.Unlock()
+		return errors.New("ERR-TUN-ADMIN")
+	}
+	if err := validateProfileSupport(prof); err != nil {
+		mu.Lock()
+		state.Phase = "failed"
+		state.ErrorMessage = err.Error()
+		mu.Unlock()
+		return err
+	}
 
 	binPath, err := ensureSingboxBinary()
 	if err != nil {
@@ -1079,6 +1011,24 @@ func startTunnelWithActiveProfile() error {
 		return errors.New(state.ErrorMessage)
 	}
 
+	if routing.VerifyConnection {
+		proxyAddress := fmt.Sprintf("127.0.0.1:%d", listenPort)
+		if verifyErr := verifyTunnelFunc(proxyAddress, routing.VerifyUrl); verifyErr != nil {
+			_ = cmd.Process.Kill()
+			if !exited {
+				<-exitCh
+			}
+			_ = os.Remove(cfgFile)
+			mu.Lock()
+			state.Phase = "failed"
+			state.Verified = false
+			state.LastVerifiedUnix = 0
+			state.ErrorMessage = verifyErr.Error()
+			mu.Unlock()
+			return verifyErr
+		}
+	}
+
 	if runtime.GOOS == "windows" && !routing.UseTunMode {
 		setWindowsSystemProxy(true, listenPort)
 	}
@@ -1090,6 +1040,13 @@ func startTunnelWithActiveProfile() error {
 	state.Phase = "connected"
 	state.ConnectedSinceUnix = time.Now().Unix()
 	state.ErrorMessage = ""
+	if routing.VerifyConnection {
+		state.Verified = true
+		state.LastVerifiedUnix = time.Now().Unix()
+	} else {
+		state.Verified = false
+		state.LastVerifiedUnix = 0
+	}
 	mu.Unlock()
 
 	go func() {
@@ -1108,6 +1065,8 @@ func startTunnelWithActiveProfile() error {
 		if state.Phase == "connected" || state.Phase == "connecting" {
 			state.Phase = "failed"
 			state.ConnectedSinceUnix = 0
+			state.Verified = false
+			state.LastVerifiedUnix = 0
 			state.ErrorMessage = "هسته اتصال به‌طور ناگهانی متوقف شد (ERR-CORE-CRASH)."
 		}
 	}()
@@ -1209,13 +1168,10 @@ func openDesktopAppWindow(urlStr string) {
 			)
 			configureHiddenProcess(cmd)
 			if cmd.Start() == nil {
-				go func() {
-					_ = cmd.Wait()
-					mu.Lock()
-					stopTunnelLocked()
-					mu.Unlock()
-					os.Exit(0)
-				}()
+				// Edge/Chrome can hand the URL to an existing process and exit
+				// immediately. Keep the local HTTP server alive so the opened
+				// tab does not hit ERR_CONNECTION_REFUSED.
+				go func() { _ = cmd.Wait() }()
 				return
 			}
 		}
@@ -1356,6 +1312,7 @@ func main() {
 				resp, err := client.Do(req)
 				if err == nil {
 					rawBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 2*1024*1024))
+					headers := resp.Header.Clone()
 					resp.Body.Close()
 					if resp.StatusCode == 200 {
 						imported = parseSubscriptionPayload(string(rawBytes))
@@ -1366,23 +1323,42 @@ func main() {
 						if u != nil && u.Host != "" {
 							hostName = u.Host
 						}
-						mu.Lock()
 						subID := "sub_" + stableHash(text)
+						subscription := SubscriptionSource{
+							ID:                subID,
+							Name:              hostName,
+							URL:               text,
+							LastStatusMessage: fmt.Sprintf("دریافت موفق (%d سرور)", len(imported)),
+						}
+						applySubscriptionHeaders(&subscription, headers)
+						if subscription.SubscriberName != "" {
+							subscription.Name = subscription.SubscriberName
+						}
+						for i := range imported {
+							if imported[i].Extra == nil {
+								imported[i].Extra = map[string]interface{}{}
+							}
+							imported[i].Extra["subscriptionId"] = subID
+						}
+						mu.Lock()
 						found := false
 						for i := range state.Subscriptions {
 							if state.Subscriptions[i].ID == subID || state.Subscriptions[i].URL == text {
-								state.Subscriptions[i].LastStatusMessage = fmt.Sprintf("دریافت موفق (%d سرور)", len(imported))
+								state.Subscriptions[i].LastStatusMessage = subscription.LastStatusMessage
+								state.Subscriptions[i].UploadBytes = subscription.UploadBytes
+								state.Subscriptions[i].DownloadBytes = subscription.DownloadBytes
+								state.Subscriptions[i].TotalBytes = subscription.TotalBytes
+								state.Subscriptions[i].ExpireUnix = subscription.ExpireUnix
+								if subscription.SubscriberName != "" {
+									state.Subscriptions[i].SubscriberName = subscription.SubscriberName
+									state.Subscriptions[i].Name = subscription.Name
+								}
 								found = true
 								break
 							}
 						}
 						if !found {
-							state.Subscriptions = append(state.Subscriptions, SubscriptionSource{
-								ID:                subID,
-								Name:              hostName,
-								URL:               text,
-								LastStatusMessage: fmt.Sprintf("دریافت موفق (%d سرور)", len(imported)),
-							})
+							state.Subscriptions = append(state.Subscriptions, subscription)
 						}
 						mu.Unlock()
 					}
@@ -1446,6 +1422,7 @@ func main() {
 				continue
 			}
 			rawBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 2*1024*1024))
+			headers := resp.Header.Clone()
 			resp.Body.Close()
 			if resp.StatusCode != 200 {
 				continue
@@ -1454,7 +1431,25 @@ func main() {
 			if len(imported) == 0 {
 				continue
 			}
+			updatedSubscription := s
+			applySubscriptionHeaders(&updatedSubscription, headers)
+			if updatedSubscription.SubscriberName != "" {
+				updatedSubscription.Name = updatedSubscription.SubscriberName
+			}
+			updatedSubscription.LastStatusMessage = fmt.Sprintf("به‌روزرسانی موفق (%d سرور)", len(imported))
+			for i := range imported {
+				if imported[i].Extra == nil {
+					imported[i].Extra = map[string]interface{}{}
+				}
+				imported[i].Extra["subscriptionId"] = s.ID
+			}
 			mu.Lock()
+			for i := range state.Subscriptions {
+				if state.Subscriptions[i].ID == s.ID {
+					state.Subscriptions[i] = updatedSubscription
+					break
+				}
+			}
 			existingByID := make(map[string]int)
 			for i, p := range state.Profiles {
 				existingByID[p.ID] = i
@@ -1479,11 +1474,13 @@ func main() {
 
 	mux.HandleFunc("/api/settings", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
-			Language       string          `json:"language"`
-			ThemePreset    string          `json:"themePreset"`
-			RoutingOptions *RoutingOptions `json:"routingOptions"`
-			ClearProfiles  bool            `json:"clearProfiles"`
-			DeleteProfile  string          `json:"deleteProfile"`
+			Language           string          `json:"language"`
+			ThemePreset        string          `json:"themePreset"`
+			RoutingOptions     *RoutingOptions `json:"routingOptions"`
+			ClearProfiles      bool            `json:"clearProfiles"`
+			DeleteProfile      string          `json:"deleteProfile"`
+			DeleteSubscription string          `json:"deleteSubscription"`
+			ResetSettings      bool            `json:"resetSettings"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 
@@ -1494,13 +1491,62 @@ func main() {
 		if body.ThemePreset != "" {
 			state.ThemePreset = body.ThemePreset
 		}
+		if body.ResetSettings {
+			state.RoutingOptions = defaultRoutingOptions()
+			state.Language = "fa"
+			state.ThemePreset = "royalPurple"
+			state.IsSmartMode = false
+		}
 		if body.RoutingOptions != nil {
-			state.RoutingOptions = *body.RoutingOptions
+			options := *body.RoutingOptions
+			if options.RemoteDnsServer == "" {
+				options.RemoteDnsServer = "1.1.1.1"
+			}
+			if options.DirectDnsServer == "" {
+				options.DirectDnsServer = "8.8.8.8"
+			}
+			if options.VerifyUrl == "" {
+				options.VerifyUrl = defaultVerifyURL
+			}
+			state.RoutingOptions = options
 		}
 		if body.ClearProfiles {
 			state.Profiles = []ServerProfile{}
 			state.ActiveProfileID = ""
 			state.ProfilePings = make(map[string]int)
+		}
+		if body.DeleteSubscription != "" {
+			filteredSubs := make([]SubscriptionSource, 0, len(state.Subscriptions))
+			for _, subscription := range state.Subscriptions {
+				if subscription.ID != body.DeleteSubscription {
+					filteredSubs = append(filteredSubs, subscription)
+				}
+			}
+			state.Subscriptions = filteredSubs
+			filteredProfiles := make([]ServerProfile, 0, len(state.Profiles))
+			for _, profile := range state.Profiles {
+				subID, _ := profile.Extra["subscriptionId"].(string)
+				if subID != body.DeleteSubscription {
+					filteredProfiles = append(filteredProfiles, profile)
+				}
+			}
+			state.Profiles = filteredProfiles
+			if state.ActiveProfileID != "" {
+				found := false
+				for _, profile := range state.Profiles {
+					if profile.ID == state.ActiveProfileID {
+						found = true
+						break
+					}
+				}
+				if !found {
+					if best := pickBestProfileLocked(); best != nil {
+						state.ActiveProfileID = best.ID
+					} else {
+						state.ActiveProfileID = ""
+					}
+				}
+			}
 		}
 		if body.DeleteProfile != "" {
 			filtered := make([]ServerProfile, 0, len(state.Profiles))

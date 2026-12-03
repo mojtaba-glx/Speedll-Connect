@@ -45,9 +45,22 @@ class ProfileValidator {
       errors.add('پروتکل "${profile.protocol}" پشتیبانی نمی‌شود.');
     }
 
+    final transport = (profile.extraParams['transportType'] ??
+            profile.extraParams['type'] ??
+            profile.extraParams['net'] ??
+            '')
+        .toString()
+        .toLowerCase();
+    if (transport == 'xhttp' || transport == 'splithttp') {
+      errors.add(
+        'ERR-XHTTP-UNSUPPORTED: ترنسپورت XHTTP توسط هسته sing-box پشتیبانی نمی‌شود.',
+      );
+    }
+
     if (profile.serverPort != null) {
       if (profile.serverPort! < 1 || profile.serverPort! > 65535) {
-        errors.add('پورت سرور (${profile.serverPort}) باید بین ۱ تا ۶۵۵۳۵ باشد.');
+        errors
+            .add('پورت سرور (${profile.serverPort}) باید بین ۱ تا ۶۵۵۳۵ باشد.');
       }
     }
 
