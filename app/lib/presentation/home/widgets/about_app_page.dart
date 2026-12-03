@@ -233,7 +233,7 @@ class _AppUpdateDialogState extends ConsumerState<_AppUpdateDialog> {
   }
 }
 
-/// Dedicated bilingual About Us screen covering App/Core versions, Updates,
+/// Dedicated multilingual About Us screen covering App/Core versions, Updates,
 /// Terms of Service, Privacy Policy, Third-Party Licenses, Source Code, and Telegram.
 class AboutAppPage extends ConsumerWidget {
   const AboutAppPage({super.key});

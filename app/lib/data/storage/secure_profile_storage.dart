@@ -22,6 +22,7 @@ class SecureProfileStorage {
   static const String _subscriptionsKey = 'speedll_subscriptions_v1';
   static const String _routingOptionsKey = 'speedll_routing_options_v1';
   static const String _smartModeKey = 'speedll_smart_mode_v1';
+  static const String _desktopTunModeKey = 'speedll_desktop_tun_mode_v1';
   static const String _languageCodeKey = 'speedll_language_code_v1';
   static const String _languageOnboardedKey = 'speedll_language_onboarded_v1';
   static const String _themePresetKey = 'speedll_theme_preset_v1';
@@ -171,9 +172,8 @@ class SecureProfileStorage {
             : (map['enableTrafficSniffing'] as bool? ?? false);
         // Migrate pre-v4 installs so IPv6 (prefer_ipv6) is enabled by default
         // alongside direct DNS 8.8.8.8 unless explicitly saved at v4+.
-        final enableIpv6 = dnsVersion < 4
-            ? true
-            : (map['enableIpv6'] as bool? ?? true);
+        final enableIpv6 =
+            dnsVersion < 4 ? true : (map['enableIpv6'] as bool? ?? true);
         return SingboxRoutingOptions(
           region: RoutingRegion.fromWireName(map['region'] as String?),
           bypassLan: map['bypassLan'] as bool? ?? true,
@@ -249,6 +249,18 @@ class SecureProfileStorage {
 
   Future<void> saveSmartModeEnabled(bool enabled) async {
     await _storage.write(key: _smartModeKey, value: enabled ? 'true' : 'false');
+  }
+
+  Future<bool> loadDesktopTunMode() async {
+    final raw = await _storage.read(key: _desktopTunModeKey);
+    return raw?.toLowerCase() == 'true';
+  }
+
+  Future<void> saveDesktopTunMode(bool enabled) async {
+    await _storage.write(
+      key: _desktopTunModeKey,
+      value: enabled ? 'true' : 'false',
+    );
   }
 
   Future<String?> loadAppLanguageCode() async {

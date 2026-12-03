@@ -133,6 +133,8 @@
 
 ## P6 — Windows و Linux
 
+> وضعیت ۱.۱۳.۰: هاست Go ویندوز (تولید کانفیگ sing-box 1.14، TUN، تأیید اتصال، DPAPI، فراداده اشتراک) و آداپتور Flutter ویندوز پیاده‌سازی و در سطح config/تست اعتبارسنجی شدند. اجرای واقعی TUN، پروکسی سیستم، DPAPI و installer روی ویندوز هنوز تأیید نشده و موارد زیر باز می‌مانند.
+
 - [ ] Windows native service و TUN adapter
 - [ ] نصب/حذف driver و مجوز administrator به روش امن
 - [ ] امضای باینری/installer و به‌روزرسانی امن Windows

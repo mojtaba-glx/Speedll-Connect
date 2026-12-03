@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
+import 'dart:ffi';
 import 'dart:io';
 import 'package:speedll_subscription/speedll_subscription.dart';
 import '../connection/connection_phase.dart';
@@ -14,20 +15,38 @@ import 'connection_engine.dart';
 ///    automatically configuring Windows WinINET/System Proxy on connect and restoring it on disconnect.
 /// 2. **TUN Adapter Mode (`wintun.dll`)**: When [useTunAdapter] is enabled (requires Administrator),
 ///    creates a virtual TUN interface to tunnel all system-wide TCP/UDP traffic.
+typedef TunnelVerifier = Future<void> Function({
+  required String proxyAddress,
+  required String targetUrl,
+});
+
 class WindowsVpnEngineAdapter implements ConnectionEngine {
   WindowsVpnEngineAdapter({
     SingboxConverter? converter,
     SingboxRoutingOptions routingOptions = const SingboxRoutingOptions(),
     this.useTunAdapter = false,
+    this.verifyConnection = true,
+    this.verifyUrl = defaultVerifyUrl,
+    TunnelVerifier? tunnelVerifier,
     String? customBinaryPath,
   })  : _converter = converter ?? const SingboxConverter(),
         _routingOptions = routingOptions,
+        _tunnelVerifier = tunnelVerifier ?? verifyTunnelViaProxy,
         _customBinaryPath = customBinaryPath;
 
+  static const String defaultVerifyUrl = 'http://www.gstatic.com/generate_204';
+
   final SingboxConverter _converter;
+  final TunnelVerifier _tunnelVerifier;
   SingboxRoutingOptions _routingOptions;
   bool useTunAdapter;
+  bool verifyConnection;
+  String verifyUrl;
   final String? _customBinaryPath;
+
+  void setUseTunAdapter(bool value) {
+    useTunAdapter = value;
+  }
 
   SingboxRoutingOptions get routingOptions => _routingOptions;
 
@@ -142,21 +161,20 @@ class WindowsVpnEngineAdapter implements ConnectionEngine {
         'tag': 'mixed-in',
         'listen': '127.0.0.1',
         'listen_port': listenPort,
-        'sniff': _routingOptions.enableTrafficSniffing,
-        'sniff_override_destination': false,
       },
       if (useTunAdapter)
         <String, dynamic>{
           'type': 'tun',
           'tag': 'tun-in',
           'interface_name': 'SpeedllTun',
-          'inet4_address': '172.19.0.1/30',
-          'inet6_address': 'fdfe:dcba:9876::1/126',
+          'address': <String>[
+            '172.19.0.1/30',
+            if (_routingOptions.enableIpv6) 'fdfe:dcba:9876::1/126',
+          ],
           'mtu': 1400,
           'auto_route': true,
           'strict_route': true,
           'stack': 'system',
-          'sniff': _routingOptions.enableTrafficSniffing,
         },
     ];
 
@@ -170,12 +188,13 @@ class WindowsVpnEngineAdapter implements ConnectionEngine {
   Future<void> connect(ServerProfile profile) async {
     final capability = await inspectProfile(profile);
     if (!capability.supported) {
-      _lastDiagnosticReport =
-          DiagnosticErrorMapper.fromCodeOrError('ERR-CORE-CONFIG');
+      final reasons = capability.reasons.join(' ');
+      final code = reasons.contains('ERR-XHTTP-UNSUPPORTED')
+          ? 'ERR-XHTTP-UNSUPPORTED'
+          : 'ERR-CORE-CONFIG';
+      _lastDiagnosticReport = DiagnosticErrorMapper.fromCodeOrError(code);
       _emitPhase(ConnectionPhase.failed);
-      throw Exception(
-        'پروفایل پشتیبانی نمی‌شود: ${capability.reasons.join(", ")}',
-      );
+      throw Exception('پروفایل پشتیبانی نمی‌شود: $reasons');
     }
 
     _emitPhase(ConnectionPhase.preparing);
@@ -265,6 +284,21 @@ class WindowsVpnEngineAdapter implements ConnectionEngine {
         throw Exception(diagnostic);
       }
 
+      if (verifyConnection) {
+        try {
+          await _tunnelVerifier(
+            proxyAddress: '127.0.0.1:$listenPort',
+            targetUrl: verifyUrl,
+          );
+        } catch (_) {
+          await _stopRunningProcess(disableProxy: true);
+          _lastDiagnosticReport =
+              DiagnosticErrorMapper.fromCodeOrError('ERR-TUNNEL-VERIFY');
+          _emitPhase(ConnectionPhase.failed);
+          throw Exception('ERR-TUNNEL-VERIFY');
+        }
+      }
+
       if (Platform.isWindows && !useTunAdapter) {
         await _configureWindowsSystemProxy(enable: true, port: listenPort);
       }
@@ -276,6 +310,43 @@ class WindowsVpnEngineAdapter implements ConnectionEngine {
       _lastDiagnosticReport ??= DiagnosticErrorMapper.fromCodeOrError(e);
       _emitPhase(ConnectionPhase.failed);
       rethrow;
+    }
+  }
+
+  /// Verifies that traffic can actually pass through the local mixed inbound
+  /// instead of treating an open loopback port as a healthy tunnel.
+  static Future<void> verifyTunnelViaProxy({
+    required String proxyAddress,
+    required String targetUrl,
+  }) async {
+    final target = Uri.tryParse(targetUrl.trim());
+    if (target == null ||
+        target.host.isEmpty ||
+        (target.scheme != 'http' && target.scheme != 'https')) {
+      throw const FormatException('ERR-TUNNEL-VERIFY: invalid target URL');
+    }
+    final client = HttpClient()
+      ..findProxy = ((_) => 'PROXY $proxyAddress')
+      ..connectionTimeout = const Duration(seconds: 6)
+      ..idleTimeout = const Duration(seconds: 2);
+    try {
+      final request =
+          await client.getUrl(target).timeout(const Duration(seconds: 7));
+      request.headers.set(
+        HttpHeaders.userAgentHeader,
+        'SpeedllConnect-Windows/1.13.1',
+      );
+      final response =
+          await request.close().timeout(const Duration(seconds: 8));
+      await response.drain<void>().timeout(const Duration(seconds: 2));
+      if (response.statusCode != HttpStatus.noContent &&
+          response.statusCode != HttpStatus.ok) {
+        throw HttpException(
+          'ERR-TUNNEL-VERIFY: unexpected status ${response.statusCode}',
+        );
+      }
+    } finally {
+      client.close(force: true);
     }
   }
 
@@ -403,6 +474,7 @@ class WindowsVpnEngineAdapter implements ConnectionEngine {
             'ProxyEnable': await _readRegistryValue('ProxyEnable'),
             'ProxyServer': await _readRegistryValue('ProxyServer'),
             'AutoConfigURL': await _readRegistryValue('AutoConfigURL'),
+            'ProxyOverride': await _readRegistryValue('ProxyOverride'),
           };
           _proxyActive = true;
         }
@@ -412,7 +484,13 @@ class WindowsVpnEngineAdapter implements ConnectionEngine {
           '127.0.0.1:$port',
           'REG_SZ',
         );
+        await _writeRegistryValue(
+          'ProxyOverride',
+          'localhost;127.*;<local>',
+          'REG_SZ',
+        );
         await _writeRegistryValue('ProxyEnable', '1', 'REG_DWORD');
+        _notifySystemProxyChanged();
       } else {
         if (!_proxyActive) return;
         final snapshot = _proxySnapshot;
@@ -436,11 +514,35 @@ class WindowsVpnEngineAdapter implements ConnectionEngine {
             snapshot['AutoConfigURL'],
             'REG_SZ',
           );
+          await _restoreRegistryValue(
+            'ProxyOverride',
+            snapshot['ProxyOverride'],
+            'REG_SZ',
+          );
         }
+        _notifySystemProxyChanged();
       }
     } catch (error) {
       developer.log(
         'Windows system proxy update failed',
+        name: 'WindowsVpnEngineAdapter',
+        error: error,
+      );
+    }
+  }
+
+  void _notifySystemProxyChanged() {
+    if (!Platform.isWindows) return;
+    try {
+      final wininet = DynamicLibrary.open('wininet.dll');
+      final internetSetOption = wininet.lookupFunction<
+          Int32 Function(IntPtr, Uint32, Pointer<Void>, Uint32),
+          int Function(int, int, Pointer<Void>, int)>('InternetSetOptionW');
+      internetSetOption(0, 39, nullptr, 0); // INTERNET_OPTION_SETTINGS_CHANGED
+      internetSetOption(0, 37, nullptr, 0); // INTERNET_OPTION_REFRESH
+    } catch (error) {
+      developer.log(
+        'WinINET proxy refresh failed',
         name: 'WindowsVpnEngineAdapter',
         error: error,
       );

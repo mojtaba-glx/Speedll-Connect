@@ -46,6 +46,45 @@ final connectionEngineProvider = Provider<ConnectionEngine>((ref) {
   return AndroidVpnEngineAdapter();
 });
 
+final desktopTunModeProvider =
+    StateNotifierProvider<DesktopTunModeNotifier, bool>((ref) {
+  final storage = ref.watch(secureProfileStorageProvider);
+  final engine = ref.watch(connectionEngineProvider);
+  return DesktopTunModeNotifier(storage: storage, engine: engine);
+});
+
+class DesktopTunModeNotifier extends StateNotifier<bool> {
+  DesktopTunModeNotifier({
+    required this.storage,
+    required this.engine,
+  }) : super(false) {
+    _load();
+  }
+
+  final SecureProfileStorage storage;
+  final ConnectionEngine engine;
+
+  Future<void> _load() async {
+    final enabled = await storage.loadDesktopTunMode();
+    if (!mounted) return;
+    state = enabled;
+    _apply(enabled);
+  }
+
+  Future<void> setEnabled(bool enabled) async {
+    state = enabled;
+    await storage.saveDesktopTunMode(enabled);
+    _apply(enabled);
+  }
+
+  void _apply(bool enabled) {
+    final currentEngine = engine;
+    if (currentEngine is WindowsVpnEngineAdapter) {
+      currentEngine.setUseTunAdapter(enabled);
+    }
+  }
+}
+
 final subscriptionsListProvider =
     StateNotifierProvider<SubscriptionsNotifier, List<SubscriptionSource>>(
         (ref) {
@@ -120,8 +159,7 @@ class ProfilesNotifier extends StateNotifier<List<ServerProfile>> {
 
   Future<void> _loadInitial() async {
     final allSavedProfiles = await storage.loadProfiles();
-    final savedProfiles =
-        allSavedProfiles.where(_shouldKeepProfile).toList();
+    final savedProfiles = allSavedProfiles.where(_shouldKeepProfile).toList();
     if (allSavedProfiles.length != savedProfiles.length) {
       for (final removed in allSavedProfiles.where(
         (profile) => !_shouldKeepProfile(profile),
@@ -193,10 +231,12 @@ class ProfilesNotifier extends StateNotifier<List<ServerProfile>> {
   /// Removes all profiles belonging to [subscriptionId] and purges their saved secrets.
   Future<void> removeSubscriptionProfiles(String subscriptionId) async {
     final toRemove = state
-        .where((p) => p.extraParams['subscriptionId']?.toString() == subscriptionId)
+        .where((p) =>
+            p.extraParams['subscriptionId']?.toString() == subscriptionId)
         .toList();
     state = state
-        .where((p) => p.extraParams['subscriptionId']?.toString() != subscriptionId)
+        .where((p) =>
+            p.extraParams['subscriptionId']?.toString() != subscriptionId)
         .toList();
     for (final p in toRemove) {
       await storage.deleteProfileSecret(p.id);
@@ -923,8 +963,7 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
           );
         }
 
-        final onlyStatusUpdated =
-            statusOnlyCount > 0 && realServerCount == 0;
+        final onlyStatusUpdated = statusOnlyCount > 0 && realServerCount == 0;
         final msg = onlyStatusUpdated
             ? 'به‌روزرسانی انجام شد: اشتراک منقضی شده یا سرور فعالی ندارد.'
             : 'تعداد $realServerCount سرور از لینک اشتراک به‌روزرسانی شد.';
@@ -1339,8 +1378,7 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
         (state.phase == ConnectionPhase.disconnected ||
             state.phase == ConnectionPhase.connected)) {
       final nativeElapsed = Duration(seconds: nativeState.connectedSeconds);
-      final shouldBackdateStart =
-          nativeState.connectedSeconds > 0 &&
+      final shouldBackdateStart = nativeState.connectedSeconds > 0 &&
           (_connectedSince == null ||
               DateTime.now().difference(_connectedSince!).inSeconds + 2 <
                   nativeState.connectedSeconds);
@@ -1451,10 +1489,11 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
         );
         ServerProfile? best;
         try {
-          final existingPings = Platform.environment.containsKey('FLUTTER_TEST') &&
-                  state.profilePings.isNotEmpty
-              ? state.profilePings
-              : null;
+          final existingPings =
+              Platform.environment.containsKey('FLUTTER_TEST') &&
+                      state.profilePings.isNotEmpty
+                  ? state.profilePings
+                  : null;
           best = await _evaluateSmartBest(
             profiles,
             existingTcpPings: existingPings,
@@ -1484,7 +1523,9 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
         final scopedProfiles = activeSubId != null
             ? profiles
                 .where(
-                  (p) => p.extraParams['subscriptionId']?.toString() == activeSubId,
+                  (p) =>
+                      p.extraParams['subscriptionId']?.toString() ==
+                      activeSubId,
                 )
                 .toList()
             : profiles;
@@ -1506,8 +1547,7 @@ class ConnectionController extends StateNotifier<ConnectionUiState> {
         return;
       }
       if (!PingService.isConnectableServer(profile)) {
-        final isExpired =
-            SafeProxyUri.isExpiredStatusText(profile.displayName);
+        final isExpired = SafeProxyUri.isExpiredStatusText(profile.displayName);
         state = state.copyWith(
           phase: ConnectionPhase.failed,
           errorMessage: isExpired

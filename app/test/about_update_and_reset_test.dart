@@ -22,7 +22,9 @@ import 'package:speedll_subscription/speedll_subscription.dart';
 
 class _StubConnectionEngine extends AndroidVpnEngineAdapter {
   _StubConnectionEngine()
-      : super(eventChannel: const EventChannel('app.speedll.connect/test_events'));
+      : super(
+            eventChannel:
+                const EventChannel('app.speedll.connect/test_events'));
 
   final StreamController<ConnectionPhase> _controller =
       StreamController<ConnectionPhase>.broadcast();
@@ -85,7 +87,8 @@ void main() {
       isNull,
     );
     expect(
-      PlatformAppLinkService.parseSafeHttpsUri('https://user:pass@github.com/a'),
+      PlatformAppLinkService.parseSafeHttpsUri(
+          'https://user:pass@github.com/a'),
       isNull,
     );
   });
@@ -97,7 +100,8 @@ void main() {
         statusCode: 200,
         body: jsonEncode(<String, dynamic>{
           'tag_name': 'v1.12.0',
-          'html_url': 'https://github.com/mojtaba-glx/Speedll-Connect/releases/tag/v1.12.0',
+          'html_url':
+              'https://github.com/mojtaba-glx/Speedll-Connect/releases/tag/v1.12.0',
           'body': 'Improved HyperOS mobile data recovery.',
           'draft': false,
           'prerelease': false,
@@ -144,6 +148,44 @@ void main() {
       currentVersion: '1.11.0',
     );
     expect(upToDateResult.status, equals(AppUpdateStatus.upToDate));
+
+    final windowsService = AppUpdateService(
+      preferWindowsAssets: true,
+      httpGet: (_) async => (
+        statusCode: 200,
+        body: jsonEncode(<String, dynamic>{
+          'tag_name': 'v1.12.0',
+          'html_url':
+              'https://github.com/mojtaba-glx/Speedll-Connect/releases/tag/v1.12.0',
+          'draft': false,
+          'prerelease': false,
+          'assets': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'name': 'Speedll-Connect-v1.12.0.apk',
+              'browser_download_url':
+                  'https://github.com/mojtaba-glx/Speedll-Connect/releases/download/v1.12.0/Speedll-Connect.apk',
+            },
+            <String, dynamic>{
+              'name': 'Speedll-Connect-Windows-v1.12.0.zip',
+              'browser_download_url':
+                  'https://github.com/mojtaba-glx/Speedll-Connect/releases/download/v1.12.0/Speedll-Connect-Windows-v1.12.0.zip',
+            },
+            <String, dynamic>{
+              'name': 'Speedll-Connect-Windows-v1.12.0.exe',
+              'browser_download_url':
+                  'https://github.com/mojtaba-glx/Speedll-Connect/releases/download/v1.12.0/Speedll-Connect-Windows-v1.12.0.exe',
+            },
+          ],
+        }),
+      ),
+    );
+    final windowsResult = await windowsService.checkForUpdates(
+      currentVersion: '1.11.0',
+    );
+    expect(
+      windowsResult.downloadUrl,
+      endsWith('Speedll-Connect-Windows-v1.12.0.exe'),
+    );
 
     final notFoundService = AppUpdateService(
       httpGet: (_) async => (statusCode: 404, body: '{"message":"Not Found"}'),
@@ -199,7 +241,9 @@ void main() {
         .read(localeControllerProvider.notifier)
         .setLanguage(AppLanguage.en);
 
-    await container.read(connectionControllerProvider.notifier).resetAllSettings();
+    await container
+        .read(connectionControllerProvider.notifier)
+        .resetAllSettings();
     await container.read(themePresetProvider.notifier).resetToDefault();
     await container.read(localeControllerProvider.notifier).resetToDefault();
 
@@ -338,6 +382,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('تمامی تنظیمات به حالت پیش‌فرض بازنشانی شد.'), findsOneWidget);
+    expect(find.text('تمامی تنظیمات به حالت پیش‌فرض بازنشانی شد.'),
+        findsOneWidget);
   });
 }

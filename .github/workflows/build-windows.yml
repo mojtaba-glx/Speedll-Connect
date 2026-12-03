@@ -6,6 +6,9 @@ on:
     paths:
       - 'app/**'
       - 'packages/**'
+      - 'platform/windows/host/**'
+      - 'scripts/build_windows.ps1'
+      - 'installer/**'
       - '.github/workflows/build-windows.yml'
   push:
     branches:
@@ -13,6 +16,9 @@ on:
     paths:
       - 'app/**'
       - 'packages/**'
+      - 'platform/windows/host/**'
+      - 'scripts/build_windows.ps1'
+      - 'installer/**'
       - '.github/workflows/build-windows.yml'
 
 jobs:
@@ -21,6 +27,11 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
 
       - name: Setup Flutter (Windows Stable)
         uses: subosito/flutter-action@v2
@@ -39,27 +50,70 @@ jobs:
         working-directory: app
         run: flutter build windows --release
 
-      - name: Bundle sing-box.exe (v1.14.4 windows-amd64)
+      - name: Build Go Windows host
+        shell: pwsh
+        working-directory: platform/windows/host
+        run: |
+          $env:CGO_ENABLED = "0"
+          go build -trimpath -ldflags "-s -w" -o "$env:GITHUB_WORKSPACE\SpeedllConnectHost.exe" .
+
+      - name: Bundle Flutter app, Go host, sing-box, and Wintun
         shell: pwsh
         run: |
+          $BundleName = "Speedll-Connect-Windows-v1.13.1"
           $ReleaseDir = "app\build\windows\x64\runner\Release"
-          $OutDir = "Speedll-Connect-Windows-v1.4.0"
-          New-Item -ItemType Directory -Path "$OutDir\bin" -Force | Out-Null
+          $OutDir = $BundleName
+          $BinDir = "$OutDir\bin"
+          New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
           Copy-Item -Path "$ReleaseDir\*" -Destination $OutDir -Recurse -Force
+          Copy-Item -Path "SpeedllConnectHost.exe" -Destination $OutDir -Force
 
-          $ZipUrl = "https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-windows-amd64.zip"
-          $ExpectedSha256 = "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df"
-          Invoke-WebRequest -Uri $ZipUrl -OutFile "sing-box-win.zip"
-          $ActualSha256 = (Get-FileHash -Algorithm SHA256 -Path "sing-box-win.zip").Hash.ToLowerInvariant()
-          if ($ActualSha256 -ne $ExpectedSha256) {
-            throw "sing-box archive checksum mismatch: $ActualSha256"
-          }
+          $SingboxUrl = "https://github.com/SagerNet/sing-box/releases/download/v1.14.4/sing-box-1.14.4-windows-amd64.zip"
+          $SingboxSha256 = "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df"
+          Invoke-WebRequest -Uri $SingboxUrl -OutFile "sing-box-win.zip"
+          $Actual = (Get-FileHash -Algorithm SHA256 -Path "sing-box-win.zip").Hash.ToLowerInvariant()
+          if ($Actual -ne $SingboxSha256) { throw "sing-box checksum mismatch: $Actual" }
           Expand-Archive -Path "sing-box-win.zip" -DestinationPath "sing-box-extracted" -Force
-          $Exe = Get-ChildItem -Path "sing-box-extracted" -Filter "sing-box.exe" -Recurse | Select-Object -First 1
-          Copy-Item -Path "$($Exe.Directory.FullName)\*" -Destination "$OutDir\bin" -Recurse -Force
+          $SingboxDir = (Get-ChildItem -Path "sing-box-extracted" -Filter "sing-box.exe" -Recurse | Select-Object -First 1).Directory.FullName
+          Copy-Item -Path "$SingboxDir\*" -Destination $BinDir -Recurse -Force
+
+          $WintunUrl = "https://www.wintun.net/builds/wintun-0.14.1.zip"
+          $WintunSha256 = "07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51"
+          Invoke-WebRequest -Uri $WintunUrl -OutFile "wintun.zip"
+          $Actual = (Get-FileHash -Algorithm SHA256 -Path "wintun.zip").Hash.ToLowerInvariant()
+          if ($Actual -ne $WintunSha256) { throw "Wintun checksum mismatch: $Actual" }
+          Expand-Archive -Path "wintun.zip" -DestinationPath "wintun-extracted" -Force
+          Copy-Item -Path "wintun-extracted\wintun\bin\amd64\wintun.dll" -Destination $BinDir -Force
+          Copy-Item -Path "wintun-extracted\wintun\LICENSE.txt" -Destination "$BinDir\WINTUN-LICENSE.txt" -Force
+
+          Get-ChildItem -Path $OutDir -Recurse -File |
+            ForEach-Object {
+              $relative = $_.FullName.Substring((Resolve-Path $OutDir).Path.Length + 1).Replace('\', '/')
+              $hash = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLowerInvariant()
+              "$hash  $relative"
+            } | Set-Content -Path "$OutDir\SHA256SUMS.txt" -Encoding ASCII
+
+          Compress-Archive -Path "$OutDir\*" -DestinationPath "$BundleName.zip" -CompressionLevel Optimal
+
+      - name: Install Inno Setup 6
+        run: choco install innosetup --no-progress -y
+
+      - name: Build Windows Installer
+        shell: pwsh
+        run: |
+          $Iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $Iscc)) { throw "ISCC.exe not found at $Iscc" }
+          & $Iscc "installer\SpeedllConnect.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
       - name: Upload Windows Portable Bundle (.zip)
         uses: actions/upload-artifact@v4
         with:
-          name: Speedll-Connect-Windows-v1.4.0
-          path: Speedll-Connect-Windows-v1.4.0/
+          name: Speedll-Connect-Windows-v1.13.1
+          path: Speedll-Connect-Windows-v1.13.1.zip
+
+      - name: Upload Windows Installer (.exe)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Speedll-Connect-Setup-v1.13.1
+          path: dist/Speedll-Connect-Setup-v1.13.1.exe

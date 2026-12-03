@@ -36,6 +36,7 @@ class SettingsPanel extends ConsumerWidget {
     final palette = ref.watch(themePaletteProvider);
     final connState = ref.watch(connectionControllerProvider);
     final routing = connState.routingOptions;
+    final desktopTunMode = ref.watch(desktopTunModeProvider);
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 104),
@@ -55,7 +56,8 @@ class SettingsPanel extends ConsumerWidget {
           const SizedBox(height: 16),
 
           // Category 1: Appearance & Language (ظاهر و زبان)
-          _CategoryLabel(label: strings.appearanceSectionTitle, palette: palette),
+          _CategoryLabel(
+              label: strings.appearanceSectionTitle, palette: palette),
           _GroupCard(
             palette: palette,
             children: [
@@ -65,9 +67,11 @@ class SettingsPanel extends ConsumerWidget {
                 iconBg: const Color(0xFF8B5CF6).withOpacity(0.14),
                 title: strings.themeSettingTitle,
                 subtitle: strings.themeSettingSubtitle,
-                trailingValue: activePreset.label(strings.isFa, language: strings.language),
+                trailingValue: activePreset.label(strings.isFa,
+                    language: strings.language),
                 palette: palette,
-                onTap: () => _showThemeDialog(context, ref, activePreset, palette, strings),
+                onTap: () => _showThemeDialog(
+                    context, ref, activePreset, palette, strings),
               ),
               _SettingsTile(
                 icon: Icons.language_rounded,
@@ -81,14 +85,16 @@ class SettingsPanel extends ConsumerWidget {
                   AppLanguage.zh => strings.languageChinese,
                 },
                 palette: palette,
-                onTap: () => _showLanguageDialog(context, ref, localeState.language, palette, strings),
+                onTap: () => _showLanguageDialog(
+                    context, ref, localeState.language, palette, strings),
               ),
             ],
           ),
           const SizedBox(height: 18),
 
           // Category 2: Connection & Servers (اتصال و سرورها)
-          _CategoryLabel(label: strings.connectionSectionTitle, palette: palette),
+          _CategoryLabel(
+              label: strings.connectionSectionTitle, palette: palette),
           _GroupCard(
             palette: palette,
             children: [
@@ -101,7 +107,9 @@ class SettingsPanel extends ConsumerWidget {
                 palette: palette,
                 switchValue: connState.isSmartMode,
                 onSwitchChanged: (val) {
-                  ref.read(connectionControllerProvider.notifier).setSmartMode(val);
+                  ref
+                      .read(connectionControllerProvider.notifier)
+                      .setSmartMode(val);
                 },
               ),
               _SettingsTile(
@@ -115,7 +123,9 @@ class SettingsPanel extends ConsumerWidget {
                 onTap: connState.isPingingAll
                     ? null
                     : () async {
-                        await ref.read(connectionControllerProvider.notifier).pingAllProfiles();
+                        await ref
+                            .read(connectionControllerProvider.notifier)
+                            .pingAllProfiles();
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
@@ -142,7 +152,8 @@ class SettingsPanel extends ConsumerWidget {
                 title: strings.regionPresetTitle,
                 trailingValue: _regionLabel(strings, routing.region),
                 palette: palette,
-                onTap: () => _showRegionDialog(context, ref, routing, palette, strings),
+                onTap: () =>
+                    _showRegionDialog(context, ref, routing, palette, strings),
               ),
               _SettingsTile(
                 icon: Icons.flag_circle_rounded,
@@ -151,11 +162,14 @@ class SettingsPanel extends ConsumerWidget {
                 title: strings.bypassIranDomainsTitle,
                 subtitle: strings.bypassIranDomainsSubtitle,
                 palette: palette,
-                switchValue: routing.region != RoutingRegion.global && routing.bypassIranDomains,
+                switchValue: routing.region != RoutingRegion.global &&
+                    routing.bypassIranDomains,
                 onSwitchChanged: routing.region == RoutingRegion.global
                     ? null
                     : (val) {
-                        ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
+                        ref
+                            .read(connectionControllerProvider.notifier)
+                            .updateRoutingOptions(
                               routing.copyWith(bypassIranDomains: val),
                             );
                       },
@@ -169,7 +183,9 @@ class SettingsPanel extends ConsumerWidget {
                 palette: palette,
                 switchValue: routing.bypassLan,
                 onSwitchChanged: (val) {
-                  ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
+                  ref
+                      .read(connectionControllerProvider.notifier)
+                      .updateRoutingOptions(
                         routing.copyWith(bypassLan: val),
                       );
                 },
@@ -180,17 +196,20 @@ class SettingsPanel extends ConsumerWidget {
                 iconBg: const Color(0xFFEC4899).withOpacity(0.14),
                 title: strings.customDirectRulesTitle,
                 trailingValue: strings.rulesCountLabel(
-                  routing.customDirectDomains.length + routing.customDirectCidrs.length,
+                  routing.customDirectDomains.length +
+                      routing.customDirectCidrs.length,
                 ),
                 palette: palette,
-                onTap: () => _showCustomDirectRulesDialog(context, ref, routing, palette, strings),
+                onTap: () => _showCustomDirectRulesDialog(
+                    context, ref, routing, palette, strings),
               ),
             ],
           ),
           const SizedBox(height: 18),
 
           // Category 4: Network, Core & Stability (شبکه، هسته و پایداری)
-          _CategoryLabel(label: strings.networkAndCoreSectionTitle, palette: palette),
+          _CategoryLabel(
+              label: strings.networkAndCoreSectionTitle, palette: palette),
           _GroupCard(
             palette: palette,
             children: [
@@ -237,7 +256,9 @@ class SettingsPanel extends ConsumerWidget {
                 palette: palette,
                 switchValue: routing.enableTrafficSniffing,
                 onSwitchChanged: (val) {
-                  ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
+                  ref
+                      .read(connectionControllerProvider.notifier)
+                      .updateRoutingOptions(
                         routing.copyWith(enableTrafficSniffing: val),
                       );
                 },
@@ -251,22 +272,10 @@ class SettingsPanel extends ConsumerWidget {
                 palette: palette,
                 switchValue: routing.enableMux,
                 onSwitchChanged: (val) {
-                  ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
+                  ref
+                      .read(connectionControllerProvider.notifier)
+                      .updateRoutingOptions(
                         routing.copyWith(enableMux: val),
-                      );
-                },
-              ),
-              _SettingsTile(
-                icon: Icons.shield_rounded,
-                iconColor: const Color(0xFFEF4444),
-                iconBg: const Color(0xFFEF4444).withOpacity(0.14),
-                title: strings.killSwitchTitle,
-                subtitle: strings.killSwitchSubtitle,
-                palette: palette,
-                switchValue: routing.killSwitch,
-                onSwitchChanged: (val) {
-                  ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
-                        routing.copyWith(killSwitch: val),
                       );
                 },
               ),
@@ -279,28 +288,73 @@ class SettingsPanel extends ConsumerWidget {
                 palette: palette,
                 switchValue: routing.enableIpv6,
                 onSwitchChanged: (val) {
-                  ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
+                  ref
+                      .read(connectionControllerProvider.notifier)
+                      .updateRoutingOptions(
                         routing.copyWith(enableIpv6: val),
                       );
                 },
               ),
-              _SettingsTile(
-                icon: Icons.phonelink_setup_rounded,
-                iconColor: const Color(0xFF64748B),
-                iconBg: const Color(0xFF64748B).withOpacity(0.14),
-                title: strings.systemVpnSettingsTitle,
-                subtitle: strings.systemVpnSettingsSubtitle,
-                palette: palette,
-                onTap: () async {
-                  await ref.read(connectionControllerProvider.notifier).openSystemVpnSettings();
-                },
-              ),
-              _BatteryOptimizationTile(
-                palette: palette,
-                strings: strings,
-              ),
-              if (Platform.isAndroid ||
+              if (Platform.isWindows ||
+                  Platform.isLinux ||
+                  Platform.isMacOS ||
                   Platform.environment.containsKey('FLUTTER_TEST'))
+                _SettingsTile(
+                  icon: Icons.lan_rounded,
+                  iconColor: const Color(0xFF14B8A6),
+                  iconBg: const Color(0xFF14B8A6).withOpacity(0.14),
+                  title: strings.desktopTunModeTitle,
+                  subtitle: strings.desktopTunModeSubtitle,
+                  palette: palette,
+                  switchValue: desktopTunMode,
+                  onSwitchChanged: (val) async {
+                    await ref
+                        .read(desktopTunModeProvider.notifier)
+                        .setEnabled(val);
+                    if (context.mounted && connState.isConnected) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(strings.desktopTunModeReconnectHint),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              if (Platform.isAndroid ||
+                  Platform.environment.containsKey('FLUTTER_TEST')) ...[
+                _SettingsTile(
+                  icon: Icons.shield_rounded,
+                  iconColor: const Color(0xFFEF4444),
+                  iconBg: const Color(0xFFEF4444).withOpacity(0.14),
+                  title: strings.killSwitchTitle,
+                  subtitle: strings.killSwitchSubtitle,
+                  palette: palette,
+                  switchValue: routing.killSwitch,
+                  onSwitchChanged: (val) {
+                    ref
+                        .read(connectionControllerProvider.notifier)
+                        .updateRoutingOptions(
+                          routing.copyWith(killSwitch: val),
+                        );
+                  },
+                ),
+                _SettingsTile(
+                  icon: Icons.phonelink_setup_rounded,
+                  iconColor: const Color(0xFF64748B),
+                  iconBg: const Color(0xFF64748B).withOpacity(0.14),
+                  title: strings.systemVpnSettingsTitle,
+                  subtitle: strings.systemVpnSettingsSubtitle,
+                  palette: palette,
+                  onTap: () async {
+                    await ref
+                        .read(connectionControllerProvider.notifier)
+                        .openSystemVpnSettings();
+                  },
+                ),
+                _BatteryOptimizationTile(
+                  palette: palette,
+                  strings: strings,
+                ),
                 _SettingsTile(
                   icon: Icons.tune_rounded,
                   iconColor: const Color(0xFF8B5CF6),
@@ -315,6 +369,7 @@ class SettingsPanel extends ConsumerWidget {
                     strings,
                   ),
                 ),
+              ],
             ],
           ),
           const SizedBox(height: 18),
@@ -376,7 +431,8 @@ class SettingsPanel extends ConsumerWidget {
                     'LivePing: ${connState.livePingMs ?? "n/a"} ms',
                     'Power: batteryUnrestricted=${powerStatus.ignoringBatteryOptimizations}, bgRestricted=${powerStatus.backgroundRestricted}, dataSaverRestricted=${powerStatus.dataSaverRestricted}',
                     'Routing: bypassIran=${routing.bypassIranDomains}, bypassLan=${routing.bypassLan}, remoteDns=${routing.remoteDnsServer}, directDns=${routing.directDnsServer}, sniff=${routing.enableTrafficSniffing}, mux=${routing.enableMux}, killSwitch=${routing.killSwitch}',
-                    if (connState.diagnosticCode != null) 'LastCode: ${connState.diagnosticCode}',
+                    if (connState.diagnosticCode != null)
+                      'LastCode: ${connState.diagnosticCode}',
                   ].join('\n');
                   await Clipboard.setData(ClipboardData(text: report));
                   if (context.mounted) {
@@ -513,8 +569,9 @@ class SettingsPanel extends ConsumerWidget {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(msg),
-          backgroundColor:
-              result == 'denied' ? const Color(0xFFD97706) : const Color(0xFF16A34A),
+          backgroundColor: result == 'denied'
+              ? const Color(0xFFD97706)
+              : const Color(0xFF16A34A),
         ),
       );
       return;
@@ -570,7 +627,8 @@ class SettingsPanel extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: palette.dialogBackground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(strings.themeSettingTitle, style: TextStyle(color: palette.textPrimary, fontSize: 16)),
+        title: Text(strings.themeSettingTitle,
+            style: TextStyle(color: palette.textPrimary, fontSize: 16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -591,11 +649,14 @@ class SettingsPanel extends ConsumerWidget {
                   style: TextStyle(
                     color: palette.textPrimary,
                     fontSize: 13.5,
-                    fontWeight: preset == currentPreset ? FontWeight.w800 : FontWeight.w500,
+                    fontWeight: preset == currentPreset
+                        ? FontWeight.w800
+                        : FontWeight.w500,
                   ),
                 ),
                 trailing: preset == currentPreset
-                    ? Icon(Icons.check_circle_rounded, color: palette.secondaryAccent, size: 20)
+                    ? Icon(Icons.check_circle_rounded,
+                        color: palette.secondaryAccent, size: 20)
                     : null,
                 onTap: () {
                   ref.read(themePresetProvider.notifier).setPreset(preset);
@@ -621,47 +682,64 @@ class SettingsPanel extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: palette.dialogBackground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(strings.languageSettingTitle, style: TextStyle(color: palette.textPrimary, fontSize: 16)),
+        title: Text(strings.languageSettingTitle,
+            style: TextStyle(color: palette.textPrimary, fontSize: 16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text(strings.languagePersian, style: TextStyle(color: palette.textPrimary)),
+              title: Text(strings.languagePersian,
+                  style: TextStyle(color: palette.textPrimary)),
               trailing: currentLang == AppLanguage.fa
-                  ? Icon(Icons.check_circle_rounded, color: palette.secondaryAccent, size: 20)
+                  ? Icon(Icons.check_circle_rounded,
+                      color: palette.secondaryAccent, size: 20)
                   : null,
               onTap: () {
-                ref.read(localeControllerProvider.notifier).setLanguage(AppLanguage.fa);
+                ref
+                    .read(localeControllerProvider.notifier)
+                    .setLanguage(AppLanguage.fa);
                 Navigator.of(ctx).pop();
               },
             ),
             ListTile(
-              title: Text(strings.languageEnglish, style: TextStyle(color: palette.textPrimary)),
+              title: Text(strings.languageEnglish,
+                  style: TextStyle(color: palette.textPrimary)),
               trailing: currentLang == AppLanguage.en
-                  ? Icon(Icons.check_circle_rounded, color: palette.secondaryAccent, size: 20)
+                  ? Icon(Icons.check_circle_rounded,
+                      color: palette.secondaryAccent, size: 20)
                   : null,
               onTap: () {
-                ref.read(localeControllerProvider.notifier).setLanguage(AppLanguage.en);
+                ref
+                    .read(localeControllerProvider.notifier)
+                    .setLanguage(AppLanguage.en);
                 Navigator.of(ctx).pop();
               },
             ),
             ListTile(
-              title: Text(strings.languageRussian, style: TextStyle(color: palette.textPrimary)),
+              title: Text(strings.languageRussian,
+                  style: TextStyle(color: palette.textPrimary)),
               trailing: currentLang == AppLanguage.ru
-                  ? Icon(Icons.check_circle_rounded, color: palette.secondaryAccent, size: 20)
+                  ? Icon(Icons.check_circle_rounded,
+                      color: palette.secondaryAccent, size: 20)
                   : null,
               onTap: () {
-                ref.read(localeControllerProvider.notifier).setLanguage(AppLanguage.ru);
+                ref
+                    .read(localeControllerProvider.notifier)
+                    .setLanguage(AppLanguage.ru);
                 Navigator.of(ctx).pop();
               },
             ),
             ListTile(
-              title: Text(strings.languageChinese, style: TextStyle(color: palette.textPrimary)),
+              title: Text(strings.languageChinese,
+                  style: TextStyle(color: palette.textPrimary)),
               trailing: currentLang == AppLanguage.zh
-                  ? Icon(Icons.check_circle_rounded, color: palette.secondaryAccent, size: 20)
+                  ? Icon(Icons.check_circle_rounded,
+                      color: palette.secondaryAccent, size: 20)
                   : null,
               onTap: () {
-                ref.read(localeControllerProvider.notifier).setLanguage(AppLanguage.zh);
+                ref
+                    .read(localeControllerProvider.notifier)
+                    .setLanguage(AppLanguage.zh);
                 Navigator.of(ctx).pop();
               },
             ),
@@ -683,7 +761,8 @@ class SettingsPanel extends ConsumerWidget {
       builder: (ctx) => AlertDialog(
         backgroundColor: palette.dialogBackground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(strings.regionPresetTitle, style: TextStyle(color: palette.textPrimary, fontSize: 16)),
+        title: Text(strings.regionPresetTitle,
+            style: TextStyle(color: palette.textPrimary, fontSize: 16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -696,21 +775,29 @@ class SettingsPanel extends ConsumerWidget {
             ])
               ListTile(
                 title: Text(
-                  r == RoutingRegion.auto ? strings.regionAutoDetect : _regionLabel(strings, r),
+                  r == RoutingRegion.auto
+                      ? strings.regionAutoDetect
+                      : _regionLabel(strings, r),
                   style: TextStyle(
                     color: palette.textPrimary,
-                    fontWeight: routing.region == r ? FontWeight.w800 : FontWeight.w500,
+                    fontWeight:
+                        routing.region == r ? FontWeight.w800 : FontWeight.w500,
                   ),
                 ),
                 trailing: routing.region == r
-                    ? Icon(Icons.check_circle_rounded, color: palette.secondaryAccent, size: 20)
+                    ? Icon(Icons.check_circle_rounded,
+                        color: palette.secondaryAccent, size: 20)
                     : null,
                 onTap: () async {
                   Navigator.of(ctx).pop();
                   if (r == RoutingRegion.auto) {
-                    await ref.read(connectionControllerProvider.notifier).detectAndApplyRegion();
+                    await ref
+                        .read(connectionControllerProvider.notifier)
+                        .detectAndApplyRegion();
                   } else {
-                    ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
+                    ref
+                        .read(connectionControllerProvider.notifier)
+                        .updateRoutingOptions(
                           routing.copyWith(
                             region: r,
                             bypassIranDomains: r != RoutingRegion.global,
@@ -863,8 +950,10 @@ class SettingsPanel extends ConsumerWidget {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: palette.dialogBackground,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-          title: Text(strings.manualDnsTitle, style: TextStyle(color: palette.textPrimary)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          title: Text(strings.manualDnsTitle,
+              style: TextStyle(color: palette.textPrimary)),
           content: TextField(
             controller: controller,
             textDirection: TextDirection.ltr,
@@ -872,7 +961,8 @@ class SettingsPanel extends ConsumerWidget {
             decoration: InputDecoration(
               hintText: '1.1.1.1 / tls://dns.google',
               errorText: errorText,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              border:
+                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onChanged: (_) {
               if (errorText != null) {
@@ -881,7 +971,9 @@ class SettingsPanel extends ConsumerWidget {
             },
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(strings.cancelAction)),
+            TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(strings.cancelAction)),
             ElevatedButton(
               onPressed: () {
                 final text = controller.text.trim();
@@ -889,8 +981,12 @@ class SettingsPanel extends ConsumerWidget {
                   setDialogState(() => errorText = strings.manualDnsInvalid);
                   return;
                 }
-                ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
-                      isRemote ? routing.copyWith(remoteDnsServer: text) : routing.copyWith(directDnsServer: text),
+                ref
+                    .read(connectionControllerProvider.notifier)
+                    .updateRoutingOptions(
+                      isRemote
+                          ? routing.copyWith(remoteDnsServer: text)
+                          : routing.copyWith(directDnsServer: text),
                     );
                 Navigator.of(ctx).pop();
                 ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -912,15 +1008,18 @@ class SettingsPanel extends ConsumerWidget {
     SpeedllThemePalette palette,
     AppStrings strings,
   ) {
-    final domainsController = TextEditingController(text: routing.customDirectDomains.join('\n'));
-    final cidrsController = TextEditingController(text: routing.customDirectCidrs.join('\n'));
+    final domainsController =
+        TextEditingController(text: routing.customDirectDomains.join('\n'));
+    final cidrsController =
+        TextEditingController(text: routing.customDirectCidrs.join('\n'));
 
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: palette.dialogBackground,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-        title: Text(strings.customDirectRulesTitle, style: TextStyle(color: palette.textPrimary, fontSize: 16)),
+        title: Text(strings.customDirectRulesTitle,
+            style: TextStyle(color: palette.textPrimary, fontSize: 16)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -928,7 +1027,10 @@ class SettingsPanel extends ConsumerWidget {
             children: [
               Text(
                 strings.directDomainsInputHint,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -937,13 +1039,17 @@ class SettingsPanel extends ConsumerWidget {
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
                   hintText: 'shaparak.ir\ndigikala.com',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
               ),
               const SizedBox(height: 12),
               Text(
                 strings.directCidrsInputHint,
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: palette.textPrimary),
+                style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: palette.textPrimary),
               ),
               const SizedBox(height: 6),
               TextField(
@@ -952,20 +1058,34 @@ class SettingsPanel extends ConsumerWidget {
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
                   hintText: '192.168.1.0/24',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
               ),
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: Text(strings.cancelAction)),
+          TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(strings.cancelAction)),
           ElevatedButton(
             onPressed: () {
-              final domains = domainsController.text.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-              final cidrs = cidrsController.text.split('\n').map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-              ref.read(connectionControllerProvider.notifier).updateRoutingOptions(
-                    routing.copyWith(customDirectDomains: domains, customDirectCidrs: cidrs),
+              final domains = domainsController.text
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .toList();
+              final cidrs = cidrsController.text
+                  .split('\n')
+                  .map((s) => s.trim())
+                  .where((s) => s.isNotEmpty)
+                  .toList();
+              ref
+                  .read(connectionControllerProvider.notifier)
+                  .updateRoutingOptions(
+                    routing.copyWith(
+                        customDirectDomains: domains, customDirectCidrs: cidrs),
                   );
               Navigator.of(ctx).pop();
             },
@@ -1012,9 +1132,12 @@ class _GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: palette.isLight ? Colors.white : palette.cardSurface.withOpacity(0.94),
+        color: palette.isLight
+            ? Colors.white
+            : palette.cardSurface.withOpacity(0.94),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: palette.borderColor.withOpacity(0.70), width: 1.1),
+        border: Border.all(
+            color: palette.borderColor.withOpacity(0.70), width: 1.1),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.08),
@@ -1077,7 +1200,11 @@ class _SettingsTile extends StatelessWidget {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: switchValue != null ? (onSwitchChanged != null ? () => onSwitchChanged!(!switchValue!) : null) : onTap,
+        onTap: switchValue != null
+            ? (onSwitchChanged != null
+                ? () => onSwitchChanged!(!switchValue!)
+                : null)
+            : onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
@@ -1123,7 +1250,8 @@ class _SettingsTile extends StatelessWidget {
                 SizedBox(
                   width: 18,
                   height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: palette.secondaryAccent),
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: palette.secondaryAccent),
                 )
               else if (switchValue != null)
                 Switch.adaptive(
